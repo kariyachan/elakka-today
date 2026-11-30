@@ -7,6 +7,9 @@ import { signedPct, toneOfChange, tooltipCard, verticalGradient, withAlpha } fro
 import { formatDate, formatDateTimeIst, formatKg, formatPrice, formatWeekday } from '../lib/format';
 import { AXIS, CHART_COLORS, EChart } from '../components/EChart';
 import { MarketHero } from '../components/MarketHero';
+import { SellingCalculator } from '../components/SellingCalculator';
+import { ShareActions } from '../components/ShareActions';
+import { InstallCard } from '../pwa';
 import { Watchlist } from '../components/Watchlist';
 import { WeekSummaryPanel } from '../components/WeekSummaryPanel';
 import { EmptyState, PageHeader, PublishedBadge, Section } from '../components/ui';
@@ -129,13 +132,21 @@ export default function Dashboard() {
           </div>
         }
         actions={
-          <Link to={recordsLink} className="btn">
-            {t('dash.viewRecords', { n: latest.sessions })}
-          </Link>
+          <>
+            <ShareActions comparison={comparison} sessions={sessions} />
+            <Link to={recordsLink} className="btn">
+              {t('dash.viewRecords', { n: latest.sessions })}
+            </Link>
+          </>
         }
       />
 
-      <MarketHero comparison={comparison} trend={trend} />
+      <InstallCard />
+      <MarketHero comparison={comparison} trend={trend} sessions={sessions} />
+
+      <div className="mt-6">
+        <SellingCalculator date={latest.key} avg={latest.avg} weekAvg={week?.thisWeek.avg ?? null} high={latest.max} low={latest.min} />
+      </div>
 
       {week && (
         <div className="mt-6">

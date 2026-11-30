@@ -5,6 +5,7 @@ import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { createRefreshHandler, createRefresher } from './server/refresh.mjs';
+import { pwa } from './vite.pwa';
 
 /**
  * Dev-server version of the production /api/refresh endpoint, so "Check now" works in
@@ -82,7 +83,7 @@ export default defineConfig({
     __BUILD_ID__: JSON.stringify(BUILD_ID),
     __BUILD_TIME__: JSON.stringify(BUILD_TIME),
   },
-  plugins: [react(), tailwindcss(), refreshApi(), spaFallback404(), versionFile()],
+  plugins: [react(), tailwindcss(), refreshApi(), versionFile(), pwa({ buildId: BUILD_ID }), spaFallback404()],
   server: {
     // Data files change during checks; the app reloads them itself, so don't full-reload the page.
     watch: { ignored: ['**/public/data/**'] },

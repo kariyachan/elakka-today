@@ -175,9 +175,9 @@ function ThemeToggle() {
 
 function Logo() {
   return (
-    <Link to="/" className="flex shrink-0 items-center gap-2" aria-label={t('header.home', { name: t('app.name') })}>
+    <Link to="/" className="flex min-w-0 shrink items-center gap-2" aria-label={t('header.home', { name: t('app.name') })}>
       <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-6 w-6" />
-      <span className="text-[15px] font-semibold tracking-tight text-ink">{t('app.name')}</span>
+      <span className="truncate text-[15px] font-semibold tracking-tight text-ink">{t('app.name')}</span>
     </Link>
   );
 }
@@ -185,7 +185,7 @@ function Logo() {
 export function AppHeader() {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-surface">
-      <div className="flex h-14 items-center gap-6 px-4">
+      <div className="flex h-14 items-center gap-3 px-3 sm:gap-6 sm:px-4">
         <Logo />
         <Tickers />
         <nav aria-label={t('nav.main')} className="ml-auto hidden h-full md:block">
@@ -207,7 +207,7 @@ export function AppHeader() {
             ))}
           </ul>
         </nav>
-        <div className="ml-auto flex items-center gap-3 md:ml-0">
+        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3 md:ml-0">
           <MobilePrice />
           <CheckNowButton />
           <ThemeToggle />

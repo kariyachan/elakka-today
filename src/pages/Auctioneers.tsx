@@ -4,6 +4,7 @@ import { useAuctionData } from '../data/DataProvider';
 import { t, tn, type MessageKey } from '../i18n';
 import { aggregateByPeriod, auctioneerSummaries, daysBefore, filterRecords, totals, type AuctioneerSummary } from '../lib/analytics';
 import { formatDate, formatInt, formatKg, formatPrice } from '../lib/format';
+import { NARROW_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { AXIS, CHART_COLORS, EChart } from '../components/EChart';
 import { Icon } from '../components/icons';
 import { Avatar, EmptyState, IconTile, MeterBar, PageHeader, PublishedBadge, Section, TileValue, Toolbar } from '../components/ui';
@@ -109,6 +110,7 @@ export default function Auctioneers() {
   const date = params.get('date') ?? latest;
   const from = params.get('from') ?? daysBefore(latest, 365);
   const to = params.get('to') ?? latest;
+  const narrow = useMediaQuery(NARROW_QUERY);
   const sortParam = params.get('sort');
   const sortKey: SortKey = isSortKey(sortParam) ? sortParam : 'avg-desc';
 
@@ -147,19 +149,27 @@ export default function Auctioneers() {
   const chartOption = useMemo(() => {
     if (mode === 'day') {
       const byAvg = [...summaries].filter((s) => s.avg !== null).sort((a, b) => (a.avg ?? 0) - (b.avg ?? 0));
+      // On phones the names sit above each bar so the bars can use the full width;
+      // the value axis is dropped because every bar is labelled with its price.
+      const nameLabel = narrow
+        ? { ...AXIS.category.axisLabel, inside: true, align: 'left', verticalAlign: 'bottom', padding: [0, 0, 11, 0], color: CHART_COLORS.label, width: 260, overflow: 'truncate' }
+        : { ...AXIS.category.axisLabel, width: 220, overflow: 'truncate' };
       return {
-        grid: { left: 8, right: 72, top: 8, bottom: 8, containLabel: true },
+        legend: { show: false },
+        grid: narrow ? { left: 4, right: 64, top: 18, bottom: 4, containLabel: false } : { left: 8, right: 72, top: 8, bottom: 8, containLabel: true },
         tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: number) => formatPrice(v) },
         // Bars start at zero so small price gaps aren't visually exaggerated.
-        xAxis: { type: 'value', min: 0, ...AXIS.value, axisLabel: { ...AXIS.value.axisLabel, formatter: rupeeAxis } },
-        yAxis: { type: 'category', data: byAvg.map((s) => s.auctioneer), ...AXIS.category, axisLabel: { ...AXIS.category.axisLabel, width: 220, overflow: 'truncate' } },
+        xAxis: narrow
+          ? { type: 'value', min: 0, axisLabel: { show: false }, splitLine: { show: false }, axisLine: { show: false }, axisTick: { show: false } }
+          : { type: 'value', min: 0, ...AXIS.value, axisLabel: { ...AXIS.value.axisLabel, formatter: rupeeAxis } },
+        yAxis: { type: 'category', data: byAvg.map((s) => s.auctioneer), ...AXIS.category, axisLine: { show: !narrow }, axisLabel: nameLabel, z: 3 },
         series: [
           {
             name: t('chart.avgPrice'),
             type: 'bar',
             data: byAvg.map((s) => s.avg),
             color: CHART_COLORS.avg,
-            barMaxWidth: 18,
+            barMaxWidth: narrow ? 12 : 18,
             itemStyle: { borderRadius: [0, 3, 3, 0] },
             label: { show: true, position: 'right', fontSize: 11, color: CHART_COLORS.label, formatter: (p: { value: number }) => formatPrice(p.value, false) },
           },
@@ -186,7 +196,7 @@ export default function Auctioneers() {
         };
       }),
     };
-  }, [mode, summaries, records]);
+  }, [mode, summaries, records, narrow]);
 
   const resultsLink = mode === 'day' ? `/results?from=${date}&to=${date}` : `/results?from=${from}&to=${to}`;
   const periodNote = mode === 'day' ? formatDate(date) : t('cmp.rangeNote', { from: formatDate(from), to: formatDate(to) });
@@ -267,8 +277,14 @@ export default function Auctioneers() {
                 <div className="text-[11px] text-muted">{tn('common.auctions', overall.sessions)}</div>
               </IconTile>
               <IconTile icon={Icon.gap} label={t('cmp.spread')}>
-                <TileValue>{formatPrice(gap)}</TileValue>
-                {gapPct !== null && <div className="text-[11px] text-muted">{gapPct.toFixed(2)}%</div>}
+                {gap === null ? (
+                  <p className="text-[13px] text-muted">{t('cmp.gapNone')}</p>
+                ) : (
+                  <>
+                    <TileValue>{formatPrice(gap)}</TileValue>
+                    {gapPct !== null && <div className="text-[11px] text-muted">{gapPct.toFixed(2)}%</div>}
+                  </>
+                )}
               </IconTile>
               <div className="col-span-2 lg:col-span-1">
                 <IconTile icon={Icon.tag} label={t('results.totalSold')} footnote={t('results.dayAvg', { price: formatPrice(overall.avg) })}>
@@ -285,7 +301,7 @@ export default function Auctioneers() {
             <div className="p-3">
               <EChart
                 option={chartOption}
-                height={mode === 'day' ? Math.max(160, summaries.length * 44) : 360}
+                height={mode === 'day' ? Math.max(narrow ? 90 : 160, summaries.length * (narrow ? 52 : 44)) : 360}
                 ariaLabel={mode === 'day' ? t('cmp.chartDayAria') : t('cmp.chartRangeAria')}
               />
             </div>

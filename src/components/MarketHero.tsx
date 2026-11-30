@@ -1,8 +1,9 @@
 import { t, tn } from '../i18n';
+import type { AuctionRecord } from '../data/types';
 import { percentChange, type Aggregate, type LatestComparison } from '../lib/analytics';
 import { formatDate, formatInt, formatKg, formatPrice } from '../lib/format';
 import { Sparkline } from './Sparkline';
-import { arrowOf, ChangePill, IconTile, RangeTrack, TileValue, toneClass } from './ui';
+import { arrowOf, Avatar, ChangePill, IconTile, MeterBar, RangeTrack, TileValue, toneClass } from './ui';
 
 const SPARK_DAYS = 30;
 
@@ -52,8 +53,49 @@ const icons = {
   ),
 };
 
+/** The auctioneers behind the day's average: badge, name, their own average and share of volume. */
+function DayAuctioneers({ sessions, totalSold }: Readonly<{ sessions: AuctionRecord[]; totalSold: number }>) {
+  if (sessions.length === 0) return null;
+  return (
+    <div className="relative border-t border-line px-5 py-4">
+      <div className="mb-2.5 text-xs text-muted">{sessions.length === 1 ? t('dash.auctionedBy') : t('dash.auctionsToday')}</div>
+      <ul className="space-y-3">
+        {sessions.map((r) => {
+          const share = totalSold > 0 && r.sold !== null ? (r.sold / totalSold) * 100 : null;
+          return (
+            <li key={r.id} className="flex items-center gap-3">
+              <Avatar name={r.auctioneer} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] text-ink" title={r.auctioneer}>
+                  {r.auctioneer}
+                </div>
+                {sessions.length > 1 && share !== null && (
+                  <div className="mt-1 flex items-center gap-2">
+                    <div className="w-24 shrink-0">
+                      <MeterBar pct={share} tone="leaf" />
+                    </div>
+                    <span className="text-[11px] text-muted">{t('cmp.share', { pct: share.toFixed(1) })}</span>
+                  </div>
+                )}
+              </div>
+              <div className="shrink-0 text-right">
+                <div className="text-[14px] font-medium text-ink tabular-nums">{formatPrice(r.avg)}</div>
+                <div className="text-[11px] text-muted tabular-nums">{formatKg(r.sold)}</div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /** Headline price card plus quantity tiles for the latest auction day. */
-export function MarketHero({ comparison, trend }: Readonly<{ comparison: LatestComparison; trend: Aggregate[] }>) {
+export function MarketHero({
+  comparison,
+  trend,
+  sessions,
+}: Readonly<{ comparison: LatestComparison; trend: Aggregate[]; sessions: AuctionRecord[] }>) {
   const { latest, previous, change, changePct } = comparison;
   const spark = trend.slice(-SPARK_DAYS);
   const sparkChange = percentChange(spark.at(-1)?.avg ?? null, spark[0]?.avg ?? null);
@@ -62,7 +104,7 @@ export function MarketHero({ comparison, trend }: Readonly<{ comparison: LatestC
   return (
     <div className="grid gap-3 lg:grid-cols-3">
       {/* Headline price */}
-      <section className="card relative overflow-hidden lg:col-span-2" aria-label={t('dash.avg')}>
+      <section className="card relative flex flex-col overflow-hidden lg:col-span-2" aria-label={t('dash.avg')}>
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-accent-soft via-surface to-surface opacity-80" aria-hidden />
         <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-accent via-accent/50 to-transparent" aria-hidden />
 
@@ -83,7 +125,21 @@ export function MarketHero({ comparison, trend }: Readonly<{ comparison: LatestC
                 {previous ? t('dash.vsPrev', { price: formatPrice(previous.avg), date: formatDate(previous.key) }) : t('dash.noPrevious')}
               </span>
             </div>
-            <p className="mt-2 text-[11px] text-muted">{t('dash.avgHint')}</p>
+            {sessions.length > 0 && (
+              <p className="mt-2.5 flex min-w-0 items-center gap-1.5 text-[13px] text-body">
+                {sessions.length === 1 ? (
+                  <>
+                    <span className="shrink-0 text-muted">{t('dash.by')}</span>
+                    <span className="truncate font-medium text-ink" title={sessions[0]?.auctioneer}>
+                      {sessions[0]?.auctioneer}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-muted">{t('dash.acrossAuctioneers', { n: sessions.length })}</span>
+                )}
+              </p>
+            )}
+            <p className="mt-1 text-[11px] text-muted">{t('dash.avgHint')}</p>
           </div>
 
           {spark.length > 1 && (
@@ -106,6 +162,8 @@ export function MarketHero({ comparison, trend }: Readonly<{ comparison: LatestC
         <div className="relative border-t border-line px-5 py-4">
           <DayRange min={latest.min} max={latest.max} avg={latest.avg} />
         </div>
+
+        <DayAuctioneers sessions={sessions} totalSold={latest.sold} />
       </section>
 
       {/* Quantity tiles */}

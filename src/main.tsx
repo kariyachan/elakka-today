@@ -9,8 +9,11 @@ import { DataProvider } from './data/DataProvider';
 import { LiveFetchProvider } from './data/LiveFetch';
 import { VersionCheckProvider } from './data/VersionCheck';
 import { LanguageProvider } from './i18n';
+import { registerServiceWorker } from './pwa';
 import { ThemeProvider } from './theme';
 import './index.css';
+
+registerServiceWorker();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element missing');
