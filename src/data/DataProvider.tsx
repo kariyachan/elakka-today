@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { getAlert, notificationPermission } from '../pwa/alerts';
 import type { AuctionData, AuctionFile, AuctionRecord, SyncLogEntry, SyncStatus } from './types';
 
 type State =
@@ -143,7 +144,9 @@ export function DataProvider({ children }: Readonly<{ children: ReactNode }>) {
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void checkForUpdates();
+      // In the background only when a price alert could send a notification.
+      const alertWanted = getAlert() !== null && notificationPermission() === 'granted';
+      if (document.visibilityState === 'visible' || alertWanted) void checkForUpdates();
     }, POLL_INTERVAL_MS);
     const onVisible = () => {
       if (document.visibilityState === 'visible' && Date.now() - lastPoll.current >= POLL_INTERVAL_MS) void checkForUpdates();

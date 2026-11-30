@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { precacheList } from '../../vite.pwa';
+import { alertCoreScript, precacheList, serviceWorker } from '../../vite.pwa';
 import { isIosSafari } from './index';
+
+describe('service worker price alerts', () => {
+  it('compiles the shared alert rules into a self-contained script', async () => {
+    const script = await alertCoreScript(process.cwd());
+    expect(script).toMatch(/var AlertCore = /);
+    expect(script).not.toMatch(/^\s*(import|export)\s/m);
+    const sw = serviceWorker('test', '/elakka-today/', ['index.html'], script);
+    expect(sw).toContain("self.addEventListener('periodicsync'");
+    expect(sw).toContain('const SETTINGS = "elakka-settings"');
+    expect(sw).toContain('[PRECACHE, RUNTIME, DATA, SETTINGS]'); // the alert survives new builds
+  });
+});
 
 describe('precacheList', () => {
   it('keeps the app shell and leaves data, fonts and per-build files to runtime', () => {

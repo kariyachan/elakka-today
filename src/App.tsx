@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import { AppHeader, BottomNav } from './components/AppHeader';
 import { DataGate } from './components/DataGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { PriceAlertBanner } from './components/PriceAlert';
 import { RouteSkeleton } from './components/Skeleton';
 import { SourceFooter } from './components/SourceFooter';
 import { UpdateNotice } from './components/UpdateNotice';
@@ -24,6 +25,7 @@ export default function App() {
     <div className="min-h-screen">
       <AppHeader />
       <OfflineBanner />
+      <PriceAlertBanner />
 
       <div className="lg:grid lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
         {/* Watchlist: sticky full-height column on large screens. */}

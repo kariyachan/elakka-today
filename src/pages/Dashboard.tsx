@@ -7,6 +7,7 @@ import { signedPct, toneOfChange, tooltipCard, verticalGradient, withAlpha } fro
 import { formatDate, formatDateTimeIst, formatKg, formatPrice, formatWeekday } from '../lib/format';
 import { AXIS, CHART_COLORS, EChart } from '../components/EChart';
 import { MarketHero } from '../components/MarketHero';
+import { PriceAlertCard } from '../components/PriceAlert';
 import { SellingCalculator } from '../components/SellingCalculator';
 import { ShareActions } from '../components/ShareActions';
 import { InstallCard } from '../pwa';
@@ -146,6 +147,10 @@ export default function Dashboard() {
 
       <div className="mt-6">
         <SellingCalculator date={latest.key} avg={latest.avg} weekAvg={week?.thisWeek.avg ?? null} high={latest.max} low={latest.min} />
+      </div>
+
+      <div className="mt-6">
+        <PriceAlertCard />
       </div>
 
       {week && (

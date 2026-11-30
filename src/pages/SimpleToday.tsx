@@ -5,6 +5,7 @@ import { filterRecords, latestComparison, weekSummary } from '../lib/analytics';
 import { estimateValue, isEstimate, parseAmount } from '../lib/calculator';
 import { formatDate, formatPrice, formatWeekday } from '../lib/format';
 import { appUrl, buildPriceSummary, whatsAppLink } from '../lib/share';
+import { PriceAlertCard } from '../components/PriceAlert';
 import { EmptyState, PublishedBadge } from '../components/ui';
 
 // Simple farmer view: the latest price in very large text, plain-language change,
@@ -149,6 +150,8 @@ export default function SimpleToday({ onShowDetails }: Readonly<{ onShowDetails:
         </div>
         <p className="mt-3 text-[13px] leading-relaxed text-muted">{t('simple.calcNote')}</p>
       </section>
+
+      <PriceAlertCard />
 
       {/* Share and more */}
       <a
