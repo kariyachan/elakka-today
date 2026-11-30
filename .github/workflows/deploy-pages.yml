@@ -1,13 +1,15 @@
 # Builds and deploys Elakka Today to GitHub Pages, and keeps the auction data fresh.
 #
 # - On every push to main: test, build, deploy.
-# - Every 20 minutes, 09:30–20:10 IST, Monday–Saturday: check the Spices Board for new
+# - Every 20 minutes, 09:37–20:17 IST, Monday–Saturday: check the Spices Board for new
 #   results; if any arrived, commit them and redeploy.
 # - Every night at 21:00 IST: full archive refresh (picks up corrections), commit, redeploy.
 # - Manually from the Actions tab ("Run workflow"), optionally with a full refresh.
 #
 # One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
-# Cron times are UTC (IST = UTC + 5:30). GitHub can start scheduled runs several minutes late.
+# Cron times are UTC (IST = UTC + 5:30). Scheduled runs are best-effort: GitHub can start them
+# late or skip them when busy, especially on the hour, so these run at :07, :27 and :47.
+# To fetch right away, use Actions > Deploy to GitHub Pages > Run workflow.
 # Pages has no server, so the in-app "Check now" button hides itself there; these scheduled
 # checks do the fetching instead.
 name: Deploy to GitHub Pages
@@ -16,7 +18,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '*/20 4-14 * * 1-6' # every 20 min, 09:30–20:10 IST, Mon–Sat
+    - cron: '7,27,47 4-14 * * 1-6' # every 20 min, 09:37–20:17 IST, Mon–Sat
     - cron: '30 15 * * *' #        21:00 IST daily: full refresh
   workflow_dispatch:
     inputs:

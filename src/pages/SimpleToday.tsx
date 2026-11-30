@@ -6,6 +6,7 @@ import { estimateValue, isEstimate, parseAmount } from '../lib/calculator';
 import { formatDate, formatPrice, formatWeekday } from '../lib/format';
 import { appUrl, buildPriceSummary, whatsAppLink } from '../lib/share';
 import { PriceAlertCard } from '../components/PriceAlert';
+import { RateValues } from '../components/RateValues';
 import { EmptyState, PublishedBadge } from '../components/ui';
 
 // Simple farmer view: the latest price in very large text, plain-language change,
@@ -103,6 +104,21 @@ export default function SimpleToday({ onShowDetails }: Readonly<{ onShowDetails:
 
       <div className="card space-y-2 px-5 py-4 text-[15px]">
         <p className="text-body">{t('simple.auctions', { auctions: tn('common.auctions', latest.sessions) })}</p>
+        {sessions.length > 0 && (
+          <ul className="divide-y divide-line rounded border border-line">
+            {sessions.map((s) => (
+              <li key={s.id} className="px-3 py-2">
+                <div className="truncate text-[14px] text-ink" title={s.auctioneer}>
+                  {s.auctioneer}
+                </div>
+                <div className="flex flex-wrap justify-between gap-x-3 text-[13px] tabular-nums">
+                  <span className="text-body">{t('simple.sessionAvg', { price: formatPrice(s.avg, false) })}</span>
+                  <span className="text-muted">{t('simple.sessionRange', { low: formatPrice(s.min, false), high: formatPrice(s.max, false) })}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
         {week?.thisWeek.avg != null && (
           <p className="text-body">
             {t('simple.week', { price: formatPrice(week.thisWeek.avg, false) })}
@@ -143,6 +159,10 @@ export default function SimpleToday({ onShowDetails }: Readonly<{ onShowDetails:
               <div className="text-[14px] text-muted">{t('simple.calcResult')}</div>
               <div className="text-[34px] leading-tight font-light text-accent tabular-nums">{formatPrice(value, false)}</div>
               <div className="text-[13px] text-muted">{t('simple.calcBasis', { price: formatPrice(latest.avg) })}</div>
+              <div className="mt-3 text-left">
+                <div className="mb-1.5 text-center text-[13px] text-muted">{t('rates.title')}</div>
+                <RateValues kg={kg ?? 0} prices={{ low: latest.min, avg: latest.avg, high: latest.max }} />
+              </div>
             </>
           ) : (
             <p className="py-3 text-[14px] text-muted">{kgText.trim() === '' ? t('simple.calcEmpty') : t('calc.errorQuantity', { max: '10,00,000' })}</p>

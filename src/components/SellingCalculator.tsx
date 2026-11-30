@@ -3,6 +3,7 @@ import { t, type MessageKey } from '../i18n';
 import { estimateValue, isEstimate, LIMITS, parseAmount, type EstimateError } from '../lib/calculator';
 import { formatDate, formatPrice } from '../lib/format';
 import { Icon } from './icons';
+import { RateValues } from './RateValues';
 import { IconChip } from './ui';
 
 // Selling-value estimate (BRD FR-008). Figures are estimates only (BR-008): the wording
@@ -70,8 +71,6 @@ export function SellingCalculator({ date, avg, weekAvg, high, low }: Readonly<Pr
   const charges = chargesText.trim() === '' ? 0 : parseAmount(chargesText);
   const result = kgText.trim() === '' ? null : estimateValue(kg, price, charges);
   const estimate = result && isEstimate(result) ? result : null;
-  const rangeLow = estimate && low !== null ? estimate.kg * low : null;
-  const rangeHigh = estimate && high !== null ? estimate.kg * high : null;
 
   return (
     <section className="card overflow-hidden" aria-labelledby={`${id}-title`}>
@@ -202,9 +201,10 @@ export function SellingCalculator({ date, avg, weekAvg, high, low }: Readonly<Pr
                   </>
                 )}
               </dl>
-              {rangeLow !== null && rangeHigh !== null && (
-                <p className="mt-3 text-xs text-muted">{t('calc.range', { low: formatPrice(rangeLow, false), high: formatPrice(rangeHigh, false) })}</p>
-              )}
+              <div className="mt-4">
+                <div className="mb-1.5 text-xs text-muted">{estimate.chargesPct > 0 ? t('rates.titleNet', { pct: estimate.chargesPct }) : t('rates.title')}</div>
+                <RateValues kg={estimate.kg} prices={{ low, avg, high }} chargesPct={estimate.chargesPct} />
+              </div>
               <p className="mt-1 text-[11px] text-faint">{t('calc.priceDate', { date: formatDate(date) })}</p>
             </>
           ) : (
