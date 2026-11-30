@@ -1,0 +1,139 @@
+# Builds and deploys Elakka Today to GitHub Pages, and keeps the auction data fresh.
+#
+# - On every push to main: test, build, deploy.
+# - Every 20 minutes, 09:30–20:10 IST, Monday–Saturday: check the Spices Board for new
+#   results; if any arrived, commit them and redeploy.
+# - Every night at 21:00 IST: full archive refresh (picks up corrections), commit, redeploy.
+# - Manually from the Actions tab ("Run workflow"), optionally with a full refresh.
+#
+# One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# Cron times are UTC (IST = UTC + 5:30). GitHub can start scheduled runs several minutes late.
+# Pages has no server, so the in-app "Check now" button hides itself there; these scheduled
+# checks do the fetching instead.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '*/20 4-14 * * 1-6' # every 20 min, 09:30–20:10 IST, Mon–Sat
+    - cron: '30 15 * * *' #        21:00 IST daily: full refresh
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Download the full archive
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One run at a time, so data commits and deployments never overlap.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  refresh-data:
+    name: Check for new auction results
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The fetch script has no dependencies, so no install step is needed.
+      # On failure it records the error in public/data and exits non-zero; the commit step
+      # still runs so the failure shows on the site's Sources page.
+      - name: Check the Spices Board
+        id: fetch
+        continue-on-error: true
+        env:
+          FULL: ${{ github.event.schedule == '30 15 * * *' || inputs.full == true }}
+        run: |
+          if [ "$FULL" = "true" ]; then
+            node scripts/fetch-prices.mjs --full
+          else
+            node scripts/fetch-prices.mjs
+          fi
+
+      # Commit only when results or the sync log changed. A quick check that finds nothing
+      # new changes only status.json, which isn't worth a commit and redeploy every 20 minutes.
+      - name: Commit updated data
+        id: commit
+        run: |
+          if git diff --quiet -- public/data/auctions.json public/data/sync-log.json; then
+            echo "No new results."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data
+          git commit -m "data: sync cardamom auction prices"
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Fail the run if the fetch failed
+        if: steps.fetch.outcome == 'failure'
+        run: exit 1
+
+  deploy:
+    name: Test, build and deploy
+    needs: refresh-data
+    # Runs on pushes and manual runs, and after a scheduled check that committed new data
+    # (also when that check failed, so the failure is visible on the site).
+    if: >-
+      always() && (
+        github.event_name == 'push' ||
+        github.event_name == 'workflow_dispatch' ||
+        needs.refresh-data.outputs.changed == 'true'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The branch head, so a data commit made by the job above is included.
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      # Project sites live at https://<user>.github.io/<repo>/. A user site (<user>.github.io)
+      # or a custom domain is served from "/"; set the repository variable SITE_BASE to override.
+      - name: Build
+        env:
+          VITE_BASE: ${{ vars.SITE_BASE || (endsWith(github.event.repository.name, '.github.io') && '/' || format('/{0}/', github.event.repository.name)) }}
+        run: npm run build
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
