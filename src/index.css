@@ -1,0 +1,223 @@
+@import 'tailwindcss';
+
+/* Dark-only tweaks: `dark:` utilities apply when <html data-theme="dark">. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Minimal, flat trading-app style: white surfaces, hairline dividers, light-weight
+   numbers, one calm accent, green/red only for price direction. */
+@theme {
+  --color-ink: #2b2f36;
+  --color-body: #444b55;
+  --color-muted: #8a919c;
+  --color-faint: #b8bec7;
+  --color-line: #ececec;
+  --color-line-strong: #dfe2e6;
+  --color-hover: #f6f7f9;
+  --color-page: #fbfbfc;
+  --color-surface: #ffffff;
+  --color-accent: #3a7bd5;
+  --color-accent-strong: #2c63b0;
+  --color-accent-soft: #eef4fc;
+  --color-up: #2e9e5b;
+  --color-up-soft: #ebf7f0;
+  --color-down: #d9534f;
+  --color-down-soft: #fcefee;
+  --color-leaf: #3f8a4b;
+  --color-leaf-soft: #e8f1e1;
+  --color-seed: #4e3b2c;
+  --color-skeleton: #eef0f3;
+  --color-shine: rgb(255 255 255 / 0.65);
+  --color-chart-grid: #f1f2f4;
+  --color-chart-volume: #e9eef5;
+  --font-sans: 'Inter Variable', 'Noto Sans Malayalam Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Dark palette: same roles, tuned for contrast on a near-black background. */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-ink: #e6e8eb;
+  --color-body: #c3c8cf;
+  --color-muted: #8f96a0;
+  --color-faint: #5f6670;
+  --color-line: #2a2e35;
+  --color-line-strong: #3a3f47;
+  --color-hover: #20242a;
+  --color-page: #111316;
+  --color-surface: #181b20;
+  --color-accent: #5b9cf0;
+  --color-accent-strong: #84b6f6;
+  --color-accent-soft: #1c2a3e;
+  --color-up: #4cc38a;
+  --color-up-soft: #14291e;
+  --color-down: #f0716c;
+  --color-down-soft: #331a1a;
+  --color-leaf: #6fbf73;
+  --color-leaf-soft: #1e2b20;
+  --color-seed: #c9a27e;
+  --color-skeleton: #23272d;
+  --color-shine: rgb(255 255 255 / 0.06);
+  --color-chart-grid: #23272d;
+  --color-chart-volume: #26313f;
+}
+
+@layer base {
+  html {
+    font-size: 14px;
+    color-scheme: light;
+  }
+  body {
+    @apply bg-page text-body antialiased;
+  }
+  /* Malayalam script needs more vertical room. */
+  :lang(ml) body {
+    line-height: 1.65;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded border border-line bg-surface;
+  }
+  .input {
+    @apply h-8 rounded-[3px] border border-line-strong bg-surface px-2.5 text-[13px] text-ink focus:border-accent focus:outline-none;
+  }
+  .btn {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-line-strong bg-surface px-3 text-[13px] text-body hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply border-accent bg-accent text-white hover:bg-accent-strong;
+  }
+  .btn-link {
+    @apply text-[13px] text-accent hover:text-accent-strong;
+  }
+  .label {
+    @apply mb-1 block text-xs text-muted;
+  }
+  .segmented {
+    @apply inline-flex rounded-[3px] border border-line-strong p-0.5;
+  }
+  .segmented > button {
+    @apply rounded-[2px] px-3 py-1 text-[13px] text-body hover:bg-hover;
+  }
+  .segmented > button[aria-selected='true'],
+  .segmented > button[aria-pressed='true'] {
+    @apply bg-accent-soft font-medium text-accent hover:bg-accent-soft;
+  }
+  .table-base {
+    @apply w-full text-[13px];
+  }
+  .table-base th {
+    @apply border-b border-line px-3 py-2 text-left text-xs font-normal whitespace-nowrap text-muted;
+  }
+  .table-base td {
+    @apply border-b border-line px-3 py-2.5 whitespace-nowrap text-ink;
+  }
+  .table-base tbody tr:hover td {
+    @apply bg-hover;
+  }
+  .num {
+    @apply text-right tabular-nums;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Loading states: cardamom splash (first load) and skeleton shimmer (everything else).
+   --------------------------------------------------------------------------- */
+@keyframes pod-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--tilt, 0deg));
+  }
+  50% {
+    transform: translateY(-5px) rotate(calc(var(--tilt, 0deg) + 5deg));
+  }
+}
+@keyframes seed-pop {
+  0%,
+  15% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  35% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+  50%,
+  80% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes bar-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@layer components {
+  .splash-pod {
+    transform-box: fill-box;
+    transform-origin: 50% 0%;
+    animation: pod-bob 1.8s ease-in-out infinite;
+  }
+  .splash-seed {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: seed-pop 1.5s ease-in-out infinite;
+  }
+  .splash-fade-up {
+    animation: fade-up 0.5s ease-out both;
+  }
+  .splash-bar {
+    animation: bar-slide 1.2s ease-in-out infinite;
+  }
+  .skeleton {
+    @apply relative overflow-hidden rounded-[3px] bg-skeleton;
+  }
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, var(--color-shine), transparent);
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-pod,
+  .splash-seed,
+  .splash-fade-up,
+  .splash-bar,
+  .skeleton::after {
+    animation: none;
+  }
+  .splash-seed {
+    opacity: 1;
+  }
+}
