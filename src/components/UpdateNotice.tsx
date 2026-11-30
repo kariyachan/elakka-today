@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useDataUpdate } from '../data/DataProvider';
 import { useLiveFetch, type CheckNotice } from '../data/LiveFetch';
+import { useVersionCheck } from '../data/VersionCheck';
 import { t } from '../i18n';
 import { formatDate } from '../lib/format';
 
@@ -36,6 +37,7 @@ function Toast({ dot, text, onDismiss }: Readonly<{ dot: string; text: string; o
 export function UpdateNotice() {
   const { update, dismissUpdate } = useDataUpdate();
   const { notice, dismissNotice } = useLiveFetch();
+  const version = useVersionCheck();
 
   useEffect(() => {
     if (!update) return;
@@ -56,6 +58,18 @@ export function UpdateNotice() {
 
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-30 flex flex-col items-center gap-2 px-4 md:bottom-5">
+      {version.updateAvailable && (
+        <div role="status" className="pointer-events-auto flex items-center gap-3 rounded bg-ink py-2 pr-2 pl-3.5 text-[13px] text-surface shadow-lg">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />
+          <span>{t('version.available')}</span>
+          <button type="button" onClick={version.reload} className="rounded bg-accent px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-strong">
+            {t('version.reload')}
+          </button>
+          <button type="button" onClick={version.dismiss} className="rounded px-2 py-1 text-xs text-surface/75 hover:bg-surface/10 hover:text-surface">
+            {t('common.dismiss')}
+          </button>
+        </div>
+      )}
       {notice && <Toast key={notice.id} dot={checkDot} text={checkMessage(notice)} onDismiss={dismissNotice} />}
       {update && (
         <Toast

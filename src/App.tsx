@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { AppHeader, BottomNav } from './components/AppHeader';
 import { DataGate } from './components/DataGate';
@@ -6,14 +6,15 @@ import { RouteSkeleton } from './components/Skeleton';
 import { SourceFooter } from './components/SourceFooter';
 import { UpdateNotice } from './components/UpdateNotice';
 import { Watchlist } from './components/Watchlist';
+import { lazyWithReload } from './data/VersionCheck';
 
 // Pages load on demand; a skeleton shaped like the page shows while each one loads.
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const Results = lazy(() => import('./pages/Results'));
-const Auctioneers = lazy(() => import('./pages/Auctioneers'));
-const History = lazy(() => import('./pages/History'));
-const DataStatus = lazy(() => import('./pages/DataStatus'));
-const NotFound = lazy(() => import('./pages/NotFound'));
+const Dashboard = lazyWithReload(() => import('./pages/Dashboard'));
+const Results = lazyWithReload(() => import('./pages/Results'));
+const Auctioneers = lazyWithReload(() => import('./pages/Auctioneers'));
+const History = lazyWithReload(() => import('./pages/History'));
+const DataStatus = lazyWithReload(() => import('./pages/DataStatus'));
+const NotFound = lazyWithReload(() => import('./pages/NotFound'));
 
 export default function App() {
   return (

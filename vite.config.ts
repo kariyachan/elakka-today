@@ -1,4 +1,4 @@
-import { copyFile } from 'node:fs/promises';
+import { copyFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vitest/config';
@@ -46,6 +46,29 @@ function spaFallback404(): Plugin {
   };
 }
 
+/**
+ * Identifies this build. On GitHub Actions it includes the commit; locally, a timestamp.
+ * Baked into the app as __BUILD_ID__ and written to version.json, which open pages poll
+ * to notice when a newer build has been deployed.
+ */
+const BUILD_TIME = new Date().toISOString();
+const BUILD_ID = `${process.env.GITHUB_SHA?.slice(0, 7) ?? 'local'}-${BUILD_TIME.replace(/\D/g, '').slice(0, 14)}`;
+
+function versionFile(): Plugin {
+  let outDir = '';
+  return {
+    name: 'elakka-version-file',
+    apply: 'build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    async closeBundle() {
+      const body = { buildId: BUILD_ID, builtAt: BUILD_TIME, commit: process.env.GITHUB_SHA ?? null };
+      await writeFile(path.join(outDir, 'version.json'), `${JSON.stringify(body)}\n`, 'utf8');
+    },
+  };
+}
+
 /** Base path the site is served from: "/" normally, "/<repo>/" on GitHub Pages (set VITE_BASE). */
 function basePath(): string {
   const raw = process.env.VITE_BASE?.trim() || '/';
@@ -55,7 +78,11 @@ function basePath(): string {
 
 export default defineConfig({
   base: basePath(),
-  plugins: [react(), tailwindcss(), refreshApi(), spaFallback404()],
+  define: {
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
+    __BUILD_TIME__: JSON.stringify(BUILD_TIME),
+  },
+  plugins: [react(), tailwindcss(), refreshApi(), spaFallback404(), versionFile()],
   server: {
     // Data files change during checks; the app reloads them itself, so don't full-reload the page.
     watch: { ignored: ['**/public/data/**'] },

@@ -68,6 +68,9 @@ export const en = {
   'live.autoOn': 'Mon–Sat 09:30–20:10 IST · next check {time}',
   'live.autoOff': 'Automatic checks are off on this server; use Check now.',
   'live.unavailable': 'Manual checks need the app server; this copy only reads the published data.',
+  'version.available': 'A new version of the app is available',
+  'version.reload': 'Reload',
+  'version.build': 'Build {id}',
   'notice.newResults': 'New auction results published',
   'notice.latest': 'latest {date}',
 

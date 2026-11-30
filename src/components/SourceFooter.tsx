@@ -1,6 +1,7 @@
 import { lastCheckedAt, useDataState } from '../data/DataProvider';
 import { t } from '../i18n';
 import { formatDateTimeIst } from '../lib/format';
+import { BUILD_ID, BUILD_TIME } from '../data/VersionCheck';
 
 export function SourceFooter() {
   const state = useDataState();
@@ -23,6 +24,9 @@ export function SourceFooter() {
           {data && <> {t('footer.lastChecked', { time: formatDateTimeIst(lastCheckedAt(data)) })}</>}
         </p>
         <p>{t('footer.disclaimer')}</p>
+        <p className="text-faint" title={formatDateTimeIst(BUILD_TIME)}>
+          {t('version.build', { id: BUILD_ID })}
+        </p>
       </div>
     </footer>
   );
