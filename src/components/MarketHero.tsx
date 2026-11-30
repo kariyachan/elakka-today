@@ -63,25 +63,42 @@ function DayAuctioneers({ sessions, totalSold }: Readonly<{ sessions: AuctionRec
         {sessions.map((r) => {
           const share = totalSold > 0 && r.sold !== null ? (r.sold / totalSold) * 100 : null;
           return (
-            <li key={r.id} className="flex items-center gap-3">
-              <Avatar name={r.auctioneer} />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] text-ink" title={r.auctioneer}>
-                  {r.auctioneer}
-                </div>
-                {sessions.length > 1 && share !== null && (
-                  <div className="mt-1 flex items-center gap-2">
-                    <div className="w-24 shrink-0">
-                      <MeterBar pct={share} tone="leaf" />
-                    </div>
-                    <span className="text-[11px] text-muted">{t('cmp.share', { pct: share.toFixed(1) })}</span>
+            <li key={r.id}>
+              <div className="flex items-center gap-3">
+                <Avatar name={r.auctioneer} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] text-ink" title={r.auctioneer}>
+                    {r.auctioneer}
                   </div>
-                )}
+                  {sessions.length > 1 && share !== null && (
+                    <div className="mt-1 flex items-center gap-2">
+                      <div className="w-24 shrink-0">
+                        <MeterBar pct={share} tone="leaf" />
+                      </div>
+                      <span className="text-[11px] text-muted">{t('cmp.share', { pct: share.toFixed(1) })}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="text-[11px] text-muted">{t('col.sold')}</div>
+                  <div className="text-[13px] text-ink tabular-nums">{formatKg(r.sold)}</div>
+                </div>
               </div>
-              <div className="shrink-0 text-right">
-                <div className="text-[14px] font-medium text-ink tabular-nums">{formatPrice(r.avg)}</div>
-                <div className="text-[11px] text-muted tabular-nums">{formatKg(r.sold)}</div>
-              </div>
+              {/* This auction's lowest, average and highest lot prices */}
+              <dl className="mt-2 ml-11 grid grid-cols-3 gap-px overflow-hidden rounded border border-line bg-line text-center">
+                {(
+                  [
+                    ['dash.low', r.min, false],
+                    ['dash.sessionAvg', r.avg, true],
+                    ['dash.high', r.max, false],
+                  ] as const
+                ).map(([label, price, main]) => (
+                  <div key={label} className={`px-1.5 py-1.5 ${main ? 'bg-accent-soft' : 'bg-surface'}`}>
+                    <dt className="text-[11px] text-muted">{t(label)}</dt>
+                    <dd className={`text-[13px] whitespace-nowrap tabular-nums ${main ? 'font-medium text-ink' : 'text-body'}`}>{formatPrice(price)}</dd>
+                  </div>
+                ))}
+              </dl>
             </li>
           );
         })}

@@ -254,6 +254,7 @@ export const en = {
   'dash.dayRange': 'Day range',
   'dash.low': 'Low',
   'dash.high': 'High',
+  'dash.sessionAvg': 'Avg',
   'dash.avgShort': 'Avg',
   'dash.trend30': '{n}-day trend',
   'dash.sparkAria': 'Daily average price over the last {n} auction days',

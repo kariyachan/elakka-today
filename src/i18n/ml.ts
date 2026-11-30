@@ -257,6 +257,7 @@ export const ml: Messages = {
   'dash.dayRange': 'ദിവസത്തെ വില പരിധി',
   'dash.low': 'കുറഞ്ഞത്',
   'dash.high': 'കൂടിയത്',
+  'dash.sessionAvg': 'ശരാശരി',
   'dash.avgShort': 'ശരാശരി',
   'dash.trend30': '{n} ദിവസത്തെ പ്രവണത',
   'dash.sparkAria': 'കഴിഞ്ഞ {n} ലേല ദിവസങ്ങളിലെ ദിവസ ശരാശരി വില',
