@@ -137,3 +137,25 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+      # Pages must be set to deploy from GitHub Actions. While it's still "Deploy from a
+      # branch", GitHub's own branch deploy replaces this build with the raw source seconds
+      # later and the site goes blank (404 for /src/main.tsx). Fail loudly when that happens.
+      - name: Check the live site is this build
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          expected=$(node -p "require('./dist/version.json').buildId")
+          sleep 60
+          for attempt in 1 2 3 4 5 6; do
+            live=$(curl -fsS "${SITE}version.json?check=${GITHUB_RUN_ID}-${attempt}" 2>/dev/null \
+              | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).buildId" 2>/dev/null || true)
+            if [ "$live" = "$expected" ]; then
+              echo "Live site is build $expected."
+              exit 0
+            fi
+            echo "Live build: ${live:-none}, expected $expected. Checking again in 30 s."
+            sleep 30
+          done
+          echo "::error title=Live site was not updated::The site is not serving this build. In Settings > Pages > Build and deployment, set Source to GitHub Actions, then re-run this workflow."
+          exit 1
