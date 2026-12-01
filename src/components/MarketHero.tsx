@@ -1,7 +1,7 @@
 import { t, tn } from '../i18n';
 import type { AuctionRecord } from '../data/types';
 import { percentChange, type Aggregate, type LatestComparison } from '../lib/analytics';
-import { formatDate, formatInt, formatKg, formatPrice } from '../lib/format';
+import { formatDate, formatInt, formatKg, formatPrice, formatTimeOnDay, formatWeekday } from '../lib/format';
 import { Sparkline } from './Sparkline';
 import { arrowOf, Avatar, ChangePill, IconTile, MeterBar, RangeTrack, TileValue, toneClass } from './ui';
 
@@ -78,6 +78,11 @@ function DayAuctioneers({ sessions, totalSold }: Readonly<{ sessions: AuctionRec
                       <span className="text-[11px] text-muted">{t('cmp.share', { pct: share.toFixed(1) })}</span>
                     </div>
                   )}
+                  {r.seenAt && (
+                    <div className="mt-0.5 text-[11px] text-muted" title={t('time.note')}>
+                      {t('time.found', { time: formatTimeOnDay(r.seenAt, r.date) })}
+                    </div>
+                  )}
                 </div>
                 <div className="shrink-0 text-right">
                   <div className="text-[11px] text-muted">{t('col.sold')}</div>
@@ -103,6 +108,7 @@ function DayAuctioneers({ sessions, totalSold }: Readonly<{ sessions: AuctionRec
           );
         })}
       </ul>
+      {sessions.some((r) => r.seenAt) && <p className="mt-3 text-[11px] text-faint">{t('time.note')}</p>}
     </div>
   );
 }
@@ -112,7 +118,8 @@ export function MarketHero({
   comparison,
   trend,
   sessions,
-}: Readonly<{ comparison: LatestComparison; trend: Aggregate[]; sessions: AuctionRecord[] }>) {
+  updatedAt,
+}: Readonly<{ comparison: LatestComparison; trend: Aggregate[]; sessions: AuctionRecord[]; /** When the prices last changed (ISO). */ updatedAt?: string }>) {
   const { latest, previous, change, changePct } = comparison;
   const spark = trend.slice(-SPARK_DAYS);
   const sparkChange = percentChange(spark.at(-1)?.avg ?? null, spark[0]?.avg ?? null);
@@ -132,6 +139,15 @@ export function MarketHero({
               <span className="text-[34px] leading-none font-light tracking-tight text-ink tabular-nums sm:text-[40px]">{formatPrice(latest.avg)}</span>
               <span className="text-sm text-muted">{t('common.perKg')}</span>
             </div>
+            <p className="mt-1.5 text-xs text-muted">
+              {t('time.auctionOn', { date: `${formatWeekday(latest.key)}, ${formatDate(latest.key)}` })}
+              {updatedAt && (
+                <>
+                  {' · '}
+                  <span className="whitespace-nowrap">{t('time.updated', { time: formatTimeOnDay(updatedAt, latest.key) })}</span>
+                </>
+              )}
+            </p>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
               {changePct !== null && change !== null ? (
                 <ChangePill value={change}>

@@ -6,6 +6,7 @@ import { aggregateByPeriod, daysBefore, filterRecords, latestComparison, percent
 import { signedPct, toneOfChange, tooltipCard, verticalGradient, withAlpha } from '../lib/chartKit';
 import { formatDate, formatDateTimeIst, formatKg, formatPrice, formatWeekday } from '../lib/format';
 import { AXIS, CHART_COLORS, EChart } from '../components/EChart';
+import { LiveAuctions } from '../components/LiveAuctions';
 import { MarketHero } from '../components/MarketHero';
 import { PriceAlertCard } from '../components/PriceAlert';
 import { SellingCalculator } from '../components/SellingCalculator';
@@ -143,7 +144,11 @@ export default function Dashboard() {
       />
 
       <InstallCard />
-      <MarketHero comparison={comparison} trend={trend} sessions={sessions} />
+      <MarketHero comparison={comparison} trend={trend} sessions={sessions} updatedAt={data.lastChangedAt} />
+
+      <div className="mt-6">
+        <LiveAuctions />
+      </div>
 
       <div className="mt-6">
         <SellingCalculator date={latest.key} avg={latest.avg} weekAvg={week?.thisWeek.avg ?? null} high={latest.max} low={latest.min} />

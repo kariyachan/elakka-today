@@ -14,6 +14,8 @@ export interface AuctionRecord {
   avg: number | null;
   status: RecordStatus;
   issues: string[];
+  /** When this app first found the result (ISO). The source publishes no auction time. */
+  seenAt?: string;
 }
 
 export interface SourceInfo {
@@ -40,6 +42,8 @@ export interface AuctionFile {
   counts: StatusCounts;
   columns: string[];
   auctioneers: string[];
+  /** When this app first found each recent result, by id (see scripts/lib/normalize.mjs). */
+  seenAt?: Record<string, string>;
   rows: Array<[string, string, number, number | null, number | null, number | null, number | null, number | null, number | null, RecordStatus, string[]?]>;
 }
 

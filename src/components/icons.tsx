@@ -107,6 +107,12 @@ export const Icon = {
       <path d="M3 3v5h5M12 7v5l3 2" />
     </Svg>
   ),
+  play: (
+    <Svg>
+      <rect x="2.5" y="5" width="19" height="14" rx="3" />
+      <path d="M10 9.2v5.6l4.8-2.8z" />
+    </Svg>
+  ),
   bell: (
     <Svg>
       <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />

@@ -3,8 +3,9 @@ import { useAuctionData } from '../data/DataProvider';
 import { t, tn } from '../i18n';
 import { filterRecords, latestComparison, weekSummary } from '../lib/analytics';
 import { estimateValue, isEstimate, parseAmount } from '../lib/calculator';
-import { formatDate, formatPrice, formatWeekday } from '../lib/format';
+import { formatDate, formatPrice, formatTimeOnDay, formatWeekday } from '../lib/format';
 import { appUrl, buildPriceSummary, whatsAppLink } from '../lib/share';
+import { LiveAuctions } from '../components/LiveAuctions';
 import { PriceAlertCard } from '../components/PriceAlert';
 import { RateValues } from '../components/RateValues';
 import { EmptyState, PublishedBadge } from '../components/ui';
@@ -81,6 +82,7 @@ export default function SimpleToday({ onShowDetails }: Readonly<{ onShowDetails:
           <p className="mt-1 text-[13px] text-muted">
             {formatDate(latest.key)} · {formatWeekday(latest.key)}
           </p>
+          <p className="text-[12px] text-muted">{t('time.updated', { time: formatTimeOnDay(data.lastChangedAt, latest.key) })}</p>
           <div className="mt-3 text-[64px] leading-none font-light tracking-tight text-ink tabular-nums sm:text-[76px]">{formatPrice(latest.avg, false)}</div>
           <div className="mt-1 text-[15px] text-muted">{t('simple.perKg')}</div>
           {changeText && <p className={`mt-4 text-[18px] font-medium ${toneText(change)}`}>{changeText}</p>}
@@ -115,10 +117,12 @@ export default function SimpleToday({ onShowDetails }: Readonly<{ onShowDetails:
                   <span className="text-body">{t('simple.sessionAvg', { price: formatPrice(s.avg, false) })}</span>
                   <span className="text-muted">{t('simple.sessionRange', { low: formatPrice(s.min, false), high: formatPrice(s.max, false) })}</span>
                 </div>
+                {s.seenAt && <div className="text-[12px] text-muted">{t('time.found', { time: formatTimeOnDay(s.seenAt, s.date) })}</div>}
               </li>
             ))}
           </ul>
         )}
+        {sessions.some((s) => s.seenAt) && <p className="text-[12px] text-faint">{t('time.note')}</p>}
         {week?.thisWeek.avg != null && (
           <p className="text-body">
             {t('simple.week', { price: formatPrice(week.thisWeek.avg, false) })}
@@ -131,6 +135,8 @@ export default function SimpleToday({ onShowDetails }: Readonly<{ onShowDetails:
           </p>
         )}
       </div>
+
+      <LiveAuctions />
 
       {/* One-box value estimate */}
       <section className="card px-5 py-5" aria-labelledby={`${id}-calc`}>

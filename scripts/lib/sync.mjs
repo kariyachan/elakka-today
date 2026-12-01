@@ -9,7 +9,7 @@
 
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { extractDataset, hasUnseenRows, markDuplicates, mergeRecords, normalizeRow, parseLatestTable, STATUS } from './normalize.mjs';
+import { extractDataset, hasUnseenRows, markDuplicates, mergeRecords, normalizeRow, parseLatestTable, STATUS, updateFirstSeen } from './normalize.mjs';
 
 export const SOURCE = Object.freeze({
   name: 'Spices Board India',
@@ -186,6 +186,8 @@ class Sync {
         counts,
         columns: COLUMNS,
         ...encode(records),
+        // When this app first found each recent result (the source gives no auction time).
+        seenAt: updateFirstSeen(this.stored?.seenAt, this.existing, records, this.startedAt),
       });
     }
     await this.appendLog({ at: this.startedAt, status: 'success', reason, sourceRows: raw.length, added, updated, retained, ...counts, latestAuctionDate: latestDate });

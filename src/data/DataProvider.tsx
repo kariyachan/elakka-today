@@ -38,6 +38,7 @@ export function decode(file: AuctionFile, syncLog: SyncLogEntry[], status: SyncS
     avg,
     status: recordStatus,
     issues: issues ?? [],
+    seenAt: file.seenAt?.[id],
   }));
   return {
     source: file.source,

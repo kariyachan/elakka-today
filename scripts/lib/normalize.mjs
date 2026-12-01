@@ -224,6 +224,35 @@ export function mergeRecords(existing, incoming) {
   return { records, added, updated, retained };
 }
 
+/** How long first-seen times are kept, in days before the latest auction. */
+export const FIRST_SEEN_KEEP_DAYS = 120;
+
+/**
+ * When this app first found each result, by source id. The source publishes only the
+ * auction date, so this is the closest honest time we have; it is accurate to within the
+ * check interval. Results present before tracking began (or in the very first import) get
+ * no time. Old entries are dropped to keep the file small.
+ * @param {Record<string, string> | undefined} previous stored times
+ * @param {Array<{ id: string }>} existing records before this fetch
+ * @param {Array<{ id: string, date: string }>} records records after merging, newest first
+ * @param {string} at ISO time of this fetch
+ */
+export function updateFirstSeen(previous, existing, records, at) {
+  const latest = records[0]?.date;
+  if (!latest) return {};
+  const cutoff = new Date(`${latest}T00:00:00Z`);
+  cutoff.setUTCDate(cutoff.getUTCDate() - FIRST_SEEN_KEEP_DAYS);
+  const keepFrom = cutoff.toISOString().slice(0, 10);
+  const known = new Set(existing.map((r) => r.id));
+  const out = {};
+  for (const r of records) {
+    if (r.date < keepFrom) continue;
+    const time = previous?.[r.id] ?? (existing.length > 0 && !known.has(r.id) ? at : undefined);
+    if (time) out[r.id] = time;
+  }
+  return out;
+}
+
 function fingerprint(r) {
   return [r.date, r.auctioneer, r.lots, r.arrived, r.sold, r.max, r.min, r.avg, r.status].join('|');
 }

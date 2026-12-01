@@ -9,6 +9,7 @@ import {
   parseNumber,
   parseSourceDate,
   STATUS,
+  updateFirstSeen,
 } from './normalize.mjs';
 
 // Fictional rows shaped like the source data.
@@ -144,5 +145,27 @@ describe('latest-price page', () => {
     expect(hasUnseenRows(rows, [normalizeRow(base)])).toBe(false);
     expect(hasUnseenRows(rows, [normalizeRow({ ...base, avgprice: '2400' })])).toBe(true);
     expect(hasUnseenRows(rows, [])).toBe(true);
+  });
+});
+
+describe('updateFirstSeen', () => {
+  const at = '2026-11-30T09:10:00.000Z';
+  const rec = (id, date) => ({ id, date });
+
+  it('stamps only results that are new in this fetch, and keeps earlier times', () => {
+    const existing = [rec('1', '2026-11-30')];
+    const records = [rec('2', '2026-11-30'), rec('1', '2026-11-30')];
+    expect(updateFirstSeen({ 1: '2026-11-30T05:00:00.000Z' }, existing, records, at)).toEqual({ 1: '2026-11-30T05:00:00.000Z', 2: at });
+    expect(updateFirstSeen(undefined, existing, records, at)).toEqual({ 2: at });
+  });
+
+  it('gives no time to anything in the very first import', () => {
+    expect(updateFirstSeen(undefined, [], [rec('1', '2026-11-30')], at)).toEqual({});
+  });
+
+  it('drops times for results long before the latest auction', () => {
+    const previous = { old: '2026-01-01T05:00:00.000Z', recent: '2026-11-01T05:00:00.000Z' };
+    const records = [rec('recent', '2026-11-01'), rec('old', '2026-01-01')];
+    expect(updateFirstSeen(previous, records, records, at)).toEqual({ recent: '2026-11-01T05:00:00.000Z' });
   });
 });

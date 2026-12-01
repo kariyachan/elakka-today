@@ -96,6 +96,16 @@ export function formatWeekday(iso: string): string {
 
 const istTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
 
+const istDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }); // YYYY-MM-DD
+
+/** Just the time when the timestamp falls on `isoDate` in IST; otherwise date and time. */
+export function formatTimeOnDay(iso: string | null | undefined, isoDate: string): string {
+  if (!iso) return unavailable();
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return unavailable();
+  return istDay.format(date) === isoDate ? formatTimeIst(iso) : formatDateTimeIst(iso);
+}
+
 /** Timestamp → "hh:mm am IST" */
 export function formatTimeIst(iso: string | null | undefined): string {
   if (!iso) return unavailable();
