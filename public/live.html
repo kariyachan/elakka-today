@@ -1,0 +1,231 @@
+<!doctype html>
+<!--
+  Spices Board e-auction player, used by the Elakka Today Android/web app (Flutter) inside a
+  WebView/iframe. It plays the newest auction stream of the two centres: a live one if any
+  centre is streaming, otherwise the most recent recording (by the date in its title).
+  Each channel's streams come from YouTube's live-streams playlist for that channel
+  ("UULV" + the channel id without "UC"), newest first, so no API key is needed.
+  Query: ?lang=en|ml&theme=light|dark
+  The official channels are listed on the Spices Board website under "Live auction channels".
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Spices Board live e-auction</title>
+    <style>
+      :root {
+        --ink: #1f2a1c; --body: #3b4737; --muted: #768272; --line: #d0dac4; --page: #f4f8ee;
+        --surface: #ffffff; --accent: #4e7d2e; --accent-soft: #e9f2dc; --down: #d14b47;
+      }
+      :root[data-theme='dark'] {
+        --ink: #e6ede0; --body: #c0cbb9; --muted: #8c9886; --line: #33412e; --page: #0e140c;
+        --surface: #151d13; --accent: #a6d36e; --accent-soft: #233220; --down: #f0716c;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: var(--surface); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Malayalam', sans-serif; }
+      .tabs { display: flex; border: 1px solid var(--line); border-radius: 4px; padding: 2px; }
+      .tabs button { flex: 1; border: 0; background: none; color: var(--body); padding: 7px 8px; border-radius: 3px; font: inherit; font-size: 13px; cursor: pointer; }
+      .tabs button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+      .caption { display: flex; align-items: center; gap: 8px; margin: 10px 0 8px; font-size: 13px; color: var(--muted); min-height: 20px; }
+      .caption.ready { color: var(--ink); font-weight: 600; }
+      .pill { display: none; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 6px; border-radius: 3px; flex-shrink: 0; }
+      .live .pill-live { display: inline-flex; background: var(--down); color: #fff; }
+      .recorded .pill-recorded { display: inline-flex; background: var(--accent-soft); color: var(--accent); }
+      .dot { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+      .frame { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 4px; overflow: hidden; }
+      .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+      .message { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; background: var(--page); color: var(--body); font-size: 13px; }
+      .message button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 4px; padding: 7px 14px; font: inherit; cursor: pointer; }
+      .probe { position: fixed; left: -9999px; top: 0; width: 320px; height: 180px; border: 0; }
+    </style>
+  </head>
+  <body>
+    <div class="tabs" role="group" id="tabs"></div>
+    <p class="caption" id="caption" aria-live="polite">
+      <span class="pill pill-live"><span class="dot"></span><span id="liveText"></span></span>
+      <span class="pill pill-recorded" id="recordedText"></span>
+      <span id="captionText"></span>
+    </p>
+    <div class="frame" id="frame"></div>
+
+    <script>
+      (function () {
+        var params = new URLSearchParams(location.search);
+        var lang = params.get('lang') === 'ml' ? 'ml' : 'en';
+        if (params.get('theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+        document.documentElement.lang = lang;
+
+        var TEXT = {
+          en: { bodi: 'Bodinayakanur', puttady: 'Puttady', live: 'LIVE', recorded: 'Latest stream', loading: 'Finding the latest auction stream…', fallback: 'Spices Board e-auction · {centre}', none: 'No auction stream found for {centre}.', retry: 'Try again', player: 'Spices Board e-auction, {centre}' },
+          ml: { bodi: 'ബോഡിനായ്ക്കന്നൂർ', puttady: 'പുറ്റടി', live: 'തത്സമയം', recorded: 'ഏറ്റവും പുതിയ സംപ്രേഷണം', loading: 'ഏറ്റവും പുതിയ ലേല സംപ്രേഷണം തിരയുന്നു…', fallback: 'സ്പൈസസ് ബോർഡ് ഇ-ലേലം · {centre}', none: '{centre}-ന് ലേല സംപ്രേഷണം കണ്ടെത്തിയില്ല.', retry: 'വീണ്ടും ശ്രമിക്കുക', player: 'സ്പൈസസ് ബോർഡ് ഇ-ലേലം, {centre}' },
+        }[lang];
+        var CHANNELS = [
+          { name: TEXT.bodi, id: 'UCLJykfXYCJ-DAvAeYOzU0iw' },
+          { name: TEXT.puttady, id: 'UCwYYic9IzgOVRb_lfMo1-7g' },
+        ];
+        var PROBE_TIMEOUT_MS = 12000;
+
+        var tabs = document.getElementById('tabs');
+        var caption = document.getElementById('caption');
+        var captionText = document.getElementById('captionText');
+        var frameBox = document.getElementById('frame');
+        document.getElementById('liveText').textContent = TEXT.live;
+        document.getElementById('recordedText').textContent = TEXT.recorded;
+
+        function fill(s, centre) { return s.replace('{centre}', centre); }
+        /** "SPICES BOARD LIVE E-AUCTION 02/12/2026 - SIGCL" → "2026-12-02" (or '' if no date). */
+        function titleDate(title) {
+          var m = /\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/.exec(title || '');
+          return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : '';
+        }
+        function origin() { return encodeURIComponent(location.origin); }
+        /** YouTube's playlist of a channel's live streams, newest first. */
+        function streamsPlaylist(channelId) { return 'UULV' + channelId.slice(2); }
+
+        var apiReady = new Promise(function (resolve, reject) {
+          window.onYouTubeIframeAPIReady = function () { resolve(window.YT); };
+          var s = document.createElement('script');
+          s.src = 'https://www.youtube.com/iframe_api';
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+
+        /**
+         * Find a channel's newest stream without playing it: loads the channel's
+         * live-streams playlist in a hidden player and reads the first video.
+         * Resolves { id, title, date, live } or null.
+         */
+        function probe(YT, channel) {
+          return new Promise(function (resolve) {
+            var f = document.createElement('iframe');
+            f.className = 'probe';
+            f.src = 'https://www.youtube.com/embed/videoseries?list=' + streamsPlaylist(channel.id) + '&mute=1&enablejsapi=1&origin=' + origin();
+            document.body.appendChild(f);
+            var done = false, poll = null;
+            function finish(result) {
+              if (done) return;
+              done = true;
+              clearInterval(poll);
+              clearTimeout(timer);
+              f.remove();
+              resolve(result);
+            }
+            var timer = setTimeout(function () { finish(null); }, PROBE_TIMEOUT_MS);
+            var player = new YT.Player(f, {
+              events: {
+                onReady: function (e) {
+                  poll = setInterval(function () {
+                    var d = typeof e.target.getVideoData === 'function' ? e.target.getVideoData() : null;
+                    if (d && d.video_id) {
+                      var title = (d.title || '').trim();
+                      finish({ id: d.video_id, title: title, date: titleDate(title), live: !!d.isLive });
+                    }
+                  }, 300);
+                },
+                onError: function () { finish(null); },
+              },
+            });
+            void player;
+          });
+        }
+
+        var state = { index: 0, found: [] };
+
+        CHANNELS.forEach(function (c, i) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = c.name;
+          b.addEventListener('click', function () { show(i); });
+          tabs.appendChild(b);
+        });
+
+        function markTab(index) {
+          Array.prototype.forEach.call(tabs.children, function (b, i) { b.setAttribute('aria-pressed', String(i === index)); });
+        }
+
+        function setCaption(kind, text) {
+          caption.className = 'caption' + (kind === 'loading' ? '' : ' ready') + (kind === 'live' ? ' live' : '') + (kind === 'recorded' ? ' recorded' : '');
+          captionText.textContent = text;
+        }
+
+        function message(text, retry) {
+          frameBox.innerHTML = '';
+          var box = document.createElement('div');
+          box.className = 'message';
+          var p = document.createElement('p');
+          p.textContent = text;
+          box.appendChild(p);
+          if (retry) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = TEXT.retry;
+            b.addEventListener('click', start);
+            box.appendChild(b);
+          }
+          frameBox.appendChild(box);
+        }
+
+        /** Play the newest stream found for a centre. */
+        function show(index) {
+          state.index = index;
+          markTab(index);
+          var channel = CHANNELS[index];
+          var v = state.found[index];
+          frameBox.innerHTML = '';
+          if (!v) {
+            setCaption('none', '');
+            message(fill(TEXT.none, channel.name), true);
+            return;
+          }
+          setCaption(v.live ? 'live' : 'recorded', v.title || fill(TEXT.fallback, channel.name));
+          var f = document.createElement('iframe');
+          var q = new URLSearchParams({ autoplay: '1', mute: '1', playsinline: '1', rel: '0', origin: location.origin });
+          f.src = 'https://www.youtube.com/embed/' + encodeURIComponent(v.id) + '?' + q.toString();
+          f.title = fill(TEXT.player, channel.name);
+          f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+          f.allowFullscreen = true;
+          f.referrerPolicy = 'strict-origin-when-cross-origin';
+          frameBox.appendChild(f);
+        }
+
+        /** Prefer a live stream; otherwise the most recent date in the titles. */
+        function best(found) {
+          var pick = -1;
+          found.forEach(function (v, i) {
+            if (!v) return;
+            if (pick < 0) { pick = i; return; }
+            var p = found[pick];
+            if (v.live !== p.live) { if (v.live) pick = i; return; }
+            if (v.date > p.date) pick = i;
+          });
+          return pick;
+        }
+
+        function start() {
+          markTab(state.index);
+          setCaption('loading', TEXT.loading);
+          frameBox.innerHTML = '';
+          apiReady.then(function (YT) {
+            return Promise.all(CHANNELS.map(function (c) { return probe(YT, c); }));
+          }).then(function (found) {
+            state.found = found;
+            var pick = best(found);
+            if (pick < 0) {
+              setCaption('none', '');
+              message(fill(TEXT.none, CHANNELS[state.index].name), true);
+              return;
+            }
+            show(pick);
+          }, function () {
+            setCaption('none', '');
+            message(fill(TEXT.none, CHANNELS[state.index].name), true);
+          });
+        }
+
+        start();
+      })();
+    </script>
+  </body>
+</html>

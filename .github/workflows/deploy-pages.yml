@@ -8,7 +8,9 @@
 #
 # One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
 # Cron times are UTC (IST = UTC + 5:30). Scheduled runs are best-effort: GitHub can start them
-# late or skip them when busy, especially on the hour, so these run at :07, :27 and :47.
+# late or skip them for hours, so an outside scheduler (cron-job.org) also starts this workflow
+# every 15 minutes through the GitHub API with inputs {"source": "scheduler"}; those runs only
+# deploy when new results arrive. Setup: docs/outside-scheduler.md.
 # To fetch right away, use Actions > Deploy to GitHub Pages > Run workflow.
 # Pages has no server, so the in-app "Check now" button hides itself there; these scheduled
 # checks do the fetching instead.
@@ -26,6 +28,10 @@ on:
         description: Download the full archive
         type: boolean
         default: false
+      source:
+        description: Who started this run ("scheduler" = the outside scheduler; deploys only when new results arrive)
+        type: string
+        default: manual
 
 permissions:
   contents: read
@@ -46,9 +52,9 @@ jobs:
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -97,7 +103,7 @@ jobs:
     if: >-
       always() && (
         github.event_name == 'push' ||
-        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'workflow_dispatch' && inputs.source != 'scheduler') ||
         needs.refresh-data.outputs.changed == 'true'
       )
     runs-on: ubuntu-latest
@@ -109,12 +115,12 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The branch head, so a data commit made by the job above is included.
           ref: ${{ github.ref_name }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -130,15 +136,15 @@ jobs:
           VITE_BASE: ${{ vars.SITE_BASE || (endsWith(github.event.repository.name, '.github.io') && '/' || format('/{0}/', github.event.repository.name)) }}
         run: npm run build
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
       # Pages must be set to deploy from GitHub Actions. While it's still "Deploy from a
       # branch", GitHub's own branch deploy replaces this build with the raw source seconds
