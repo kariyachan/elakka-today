@@ -13,6 +13,8 @@
     live.
   Each channel's streams come from YouTube's live-streams playlist for that channel
   ("UULV" + the channel id without "UC"), newest first, so no API key is needed.
+  The page fills the box it is shown in: the player is the largest 16:9 that fits below the
+  tabs and caption, so the app can make the box shorter than full width on wide screens.
   Query: ?lang=en|ml&theme=light|dark&centre=bodi|puttady
   The official channels are listed on the Spices Board website under "Live auction channels".
 -->
@@ -33,6 +35,12 @@
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; background: var(--surface); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Malayalam', sans-serif; }
+      /* The page fills the box the app gives it: tabs and caption on top, then the largest
+         16:9 player that fits the rest, centred. */
+      html, body { height: 100%; }
+      body { display: flex; flex-direction: column; overflow: hidden; }
+      .tabs, .caption { flex-shrink: 0; }
+      .stage { flex: 1 1 auto; min-height: 0; container-type: size; display: flex; align-items: center; justify-content: center; }
       .tabs { display: flex; border: 1px solid var(--line); border-radius: 4px; padding: 2px; }
       .tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: none; color: var(--body); padding: 7px 8px; border-radius: 3px; font: inherit; font-size: 13px; cursor: pointer; }
       .tabs button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
@@ -48,7 +56,13 @@
       .recorded .pill-recorded { display: inline-flex; background: var(--accent-soft); color: var(--accent); }
       .idle .pill-idle { display: inline-flex; background: var(--line); color: var(--body); }
       .dot { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
-      .frame { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 4px; overflow: hidden; }
+      .frame { position: relative; width: min(100cqw, 100cqh * 16 / 9); height: min(100cqh, 100cqw * 9 / 16); background: #000; border-radius: 4px; overflow: hidden; }
+      /* Browsers without container units: full-width 16:9, page scrolls if needed. */
+      @supports not (width: 1cqw) {
+        body { display: block; overflow: auto; }
+        .stage { display: block; }
+        .frame { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+      }
       .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
       .message { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; text-align: center; background: var(--page); color: var(--body); font-size: 13px; }
       .message > * { position: relative; margin: 0; }
@@ -79,7 +93,7 @@
       <span class="pill pill-idle" id="idleText"></span>
       <span id="captionText"></span>
     </p>
-    <div class="frame" id="frame"></div>
+    <div class="stage"><div class="frame" id="frame"></div></div>
 
     <script>
       (function () {

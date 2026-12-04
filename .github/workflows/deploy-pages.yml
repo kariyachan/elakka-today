@@ -2,7 +2,8 @@
 #
 # - On every push to main: test, build, deploy.
 # - Every 20 minutes, 09:37–20:17 IST, Monday–Saturday: check the Spices Board for new
-#   results; if any arrived, commit them and redeploy.
+#   results; if any arrived, commit them and redeploy. Also redeploys when the live site's
+#   data is older than the repo's (a deploy that failed after its data was committed).
 # - Every night at 21:00 IST: full archive refresh (picks up corrections), commit, redeploy.
 # - Manually from the Actions tab ("Run workflow"), optionally with a full refresh.
 #
@@ -51,6 +52,7 @@ jobs:
       contents: write
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
+      stale: ${{ steps.live.outputs.stale }}
     steps:
       - uses: actions/checkout@v7
 
@@ -91,6 +93,24 @@ jobs:
           git push origin "HEAD:${GITHUB_REF_NAME}"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
+      # A deploy can fail after its data was committed (e.g. GitHub losing the Pages artifact),
+      # and later checks that find nothing new would never deploy that data. Compare the live
+      # site's sync log with the repo's and redeploy when they differ. For a user site or a
+      # custom domain, set the repository variable SITE_URL (with a trailing slash).
+      - name: Check the live site has this data
+        id: live
+        env:
+          SITE: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+        run: |
+          live=$(curl -fsS "${SITE}data/sync-log.json?check=${GITHUB_RUN_ID}" || true)
+          if [ "$live" = "$(cat public/data/sync-log.json)" ]; then
+            echo "Live site has the latest data."
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Redeploying::The live site's data is older than the repo's."
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Fail the run if the fetch failed
         if: steps.fetch.outcome == 'failure'
         run: exit 1
@@ -99,12 +119,14 @@ jobs:
     name: Test, build and deploy
     needs: refresh-data
     # Runs on pushes and manual runs, and after a scheduled check that committed new data
-    # (also when that check failed, so the failure is visible on the site).
+    # (also when that check failed, so the failure is visible on the site), or that found the
+    # live site's data older than the repo's.
     if: >-
       always() && (
         github.event_name == 'push' ||
         (github.event_name == 'workflow_dispatch' && inputs.source != 'scheduler') ||
-        needs.refresh-data.outputs.changed == 'true'
+        needs.refresh-data.outputs.changed == 'true' ||
+        needs.refresh-data.outputs.stale == 'true'
       )
     runs-on: ubuntu-latest
     timeout-minutes: 15
