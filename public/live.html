@@ -1,11 +1,19 @@
 <!doctype html>
 <!--
   Spices Board e-auction player, used by the Elakka Today Android/web app (Flutter) inside a
-  WebView/iframe. It plays the newest auction stream of the two centres: a live one if any
-  centre is streaming, otherwise the most recent recording (by the date in its title).
+  WebView/iframe.
+  - Opens on the centre the viewer chose last time. The app keeps that choice in its settings
+    and passes it as ?centre=bodi|puttady; the page also keeps it in its own storage (used by
+    the web app). Until the viewer picks one, it opens on Puttady (DEFAULT_CENTRE). Each pick
+    is reported to the Android app through its "ElakkaLive" JavaScript channel.
+  - Each centre holds about two auctions a day. The page plays that centre's newest stream
+    dated today (IST, from the date in the title, e.g. "SPICES BOARD LIVE E-AUCTION
+    04/12/2026 - RNS"): live, or the recording once it has ended. With no stream dated today
+    it says so, and checks again every few minutes; a tab gets a red dot when its centre is
+    live.
   Each channel's streams come from YouTube's live-streams playlist for that channel
   ("UULV" + the channel id without "UC"), newest first, so no API key is needed.
-  Query: ?lang=en|ml&theme=light|dark
+  Query: ?lang=en|ml&theme=light|dark&centre=bodi|puttady
   The official channels are listed on the Spices Board website under "Live auction channels".
 -->
 <html lang="en">
@@ -26,18 +34,40 @@
       * { box-sizing: border-box; }
       html, body { margin: 0; background: var(--surface); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Malayalam', sans-serif; }
       .tabs { display: flex; border: 1px solid var(--line); border-radius: 4px; padding: 2px; }
-      .tabs button { flex: 1; border: 0; background: none; color: var(--body); padding: 7px 8px; border-radius: 3px; font: inherit; font-size: 13px; cursor: pointer; }
+      .tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: none; color: var(--body); padding: 7px 8px; border-radius: 3px; font: inherit; font-size: 13px; cursor: pointer; }
       .tabs button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+      .tab-dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--down); animation: pulse 1.6s ease-in-out infinite; }
+      .tabs button.is-live .tab-dot { display: inline-block; }
+      @keyframes pulse { 50% { opacity: .35; } }
+      @media (prefers-reduced-motion: reduce) { .tab-dot { animation: none; } }
       .caption { display: flex; align-items: center; gap: 8px; margin: 10px 0 8px; font-size: 13px; color: var(--muted); min-height: 20px; }
       .caption.ready { color: var(--ink); font-weight: 600; }
+      #captionText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
       .pill { display: none; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 6px; border-radius: 3px; flex-shrink: 0; }
       .live .pill-live { display: inline-flex; background: var(--down); color: #fff; }
       .recorded .pill-recorded { display: inline-flex; background: var(--accent-soft); color: var(--accent); }
+      .idle .pill-idle { display: inline-flex; background: var(--line); color: var(--body); }
       .dot { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
       .frame { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 4px; overflow: hidden; }
       .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-      .message { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; background: var(--page); color: var(--body); font-size: 13px; }
-      .message button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 4px; padding: 7px 14px; font: inherit; cursor: pointer; }
+      .message { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; text-align: center; background: var(--page); color: var(--body); font-size: 13px; }
+      .message > * { position: relative; margin: 0; }
+      .message h2 { font-size: 15px; line-height: 1.3; color: inherit; }
+      .message .hint { font-size: 12px; opacity: .85; max-width: 34em; }
+      .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+      .message button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 4px; padding: 7px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+      .message button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+      :root[data-theme='dark'] .message button.primary { color: #0e140c; }
+      .message button:disabled { opacity: .6; cursor: default; }
+      /* Phone-sized player: drop the hint and keep the buttons on one row. */
+      .frame { container-type: inline-size; }
+      @container (max-width: 460px) {
+        .message { gap: 6px; padding: 8px 10px; }
+        .message h2 { font-size: 14px; }
+        .message .hint { display: none; }
+        .actions { flex-wrap: nowrap; width: 100%; max-width: 360px; margin-top: 2px; }
+        .actions button { flex: 1 1 0; min-width: 0; padding: 6px 8px; font-size: 12px; line-height: 1.3; }
+      }
       .probe { position: fixed; left: -9999px; top: 0; width: 320px; height: 180px; border: 0; }
     </style>
   </head>
@@ -45,7 +75,8 @@
     <div class="tabs" role="group" id="tabs"></div>
     <p class="caption" id="caption" aria-live="polite">
       <span class="pill pill-live"><span class="dot"></span><span id="liveText"></span></span>
-      <span class="pill pill-recorded" id="recordedText"></span>
+      <span class="pill pill-recorded" id="todayText"></span>
+      <span class="pill pill-idle" id="idleText"></span>
       <span id="captionText"></span>
     </p>
     <div class="frame" id="frame"></div>
@@ -58,21 +89,46 @@
         document.documentElement.lang = lang;
 
         var TEXT = {
-          en: { bodi: 'Bodinayakanur', puttady: 'Puttady', live: 'LIVE', recorded: 'Latest stream', loading: 'Finding the latest auction stream…', fallback: 'Spices Board e-auction · {centre}', none: 'No auction stream found for {centre}.', retry: 'Try again', player: 'Spices Board e-auction, {centre}' },
-          ml: { bodi: 'ബോഡിനായ്ക്കന്നൂർ', puttady: 'പുറ്റടി', live: 'തത്സമയം', recorded: 'ഏറ്റവും പുതിയ സംപ്രേഷണം', loading: 'ഏറ്റവും പുതിയ ലേല സംപ്രേഷണം തിരയുന്നു…', fallback: 'സ്പൈസസ് ബോർഡ് ഇ-ലേലം · {centre}', none: '{centre}-ന് ലേല സംപ്രേഷണം കണ്ടെത്തിയില്ല.', retry: 'വീണ്ടും ശ്രമിക്കുക', player: 'സ്പൈസസ് ബോർഡ് ഇ-ലേലം, {centre}' },
+          en: {
+            bodi: 'Bodinayakanur', puttady: 'Puttady', live: 'LIVE', today: 'TODAY', idle: 'NO STREAM',
+            liveNow: 'live now', loading: 'Finding today’s auction stream…', checking: 'Checking…',
+            fallback: 'Spices Board e-auction · {centre}', player: 'Spices Board e-auction, {centre}',
+            noStream: 'No stream available today for {centre}',
+            noStreamHint: 'Auctions stream here when they start. This page checks again every few minutes.',
+            lastStream: 'Last stream: {date}', checkAgain: 'Check again', upcoming: 'UPCOMING',
+            notStarted: 'Today’s auction at {centre} hasn’t started yet',
+            notStartedHint: 'It will play here when it starts. This page checks again every few minutes.',
+            offline: 'Couldn’t reach YouTube. Check your internet connection and try again.', retry: 'Try again',
+          },
+          ml: {
+            bodi: 'ബോഡിനായ്ക്കന്നൂർ', puttady: 'പുറ്റടി', live: 'തത്സമയം', today: 'ഇന്ന്', idle: 'സംപ്രേഷണമില്ല',
+            liveNow: 'ഇപ്പോൾ തത്സമയം', loading: 'ഇന്നത്തെ ലേല സംപ്രേഷണം തിരയുന്നു…', checking: 'പരിശോധിക്കുന്നു…',
+            fallback: 'സ്പൈസസ് ബോർഡ് ഇ-ലേലം · {centre}', player: 'സ്പൈസസ് ബോർഡ് ഇ-ലേലം, {centre}',
+            noStream: '{centre}-ൽ ഇന്ന് സംപ്രേഷണം ലഭ്യമല്ല',
+            noStreamHint: 'ലേലം തുടങ്ങുമ്പോൾ സംപ്രേഷണം ഇവിടെ കാണാം. ഏതാനും മിനിറ്റ് കൂടുമ്പോൾ ഈ പേജ് വീണ്ടും പരിശോധിക്കും.',
+            lastStream: 'അവസാന സംപ്രേഷണം: {date}', checkAgain: 'വീണ്ടും പരിശോധിക്കുക', upcoming: 'വരാനിരിക്കുന്നു',
+            notStarted: '{centre}-ലെ ഇന്നത്തെ ലേലം ഇതുവരെ തുടങ്ങിയിട്ടില്ല',
+            notStartedHint: 'തുടങ്ങുമ്പോൾ ഇവിടെ പ്ലേ ചെയ്യും. ഏതാനും മിനിറ്റ് കൂടുമ്പോൾ ഈ പേജ് വീണ്ടും പരിശോധിക്കും.',
+            offline: 'YouTube-ലേക്ക് കണക്റ്റ് ചെയ്യാനായില്ല. ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.', retry: 'വീണ്ടും ശ്രമിക്കുക',
+          },
         }[lang];
         var CHANNELS = [
-          { name: TEXT.bodi, id: 'UCLJykfXYCJ-DAvAeYOzU0iw' },
-          { name: TEXT.puttady, id: 'UCwYYic9IzgOVRb_lfMo1-7g' },
+          { key: 'bodi', name: TEXT.bodi, id: 'UCLJykfXYCJ-DAvAeYOzU0iw' },
+          { key: 'puttady', name: TEXT.puttady, id: 'UCwYYic9IzgOVRb_lfMo1-7g' },
         ];
-        var PROBE_TIMEOUT_MS = 12000;
+        var PROBE_TIMEOUT_MS = 20000;
+        var EXTRA_CHECKS = 2; // playlist entries checked after the first
+        var RECHECK_MS = 5 * 60 * 1000;
+        var STORE_KEY = 'elakka.live.centre';
+        var DEFAULT_CENTRE = 'puttady';
 
         var tabs = document.getElementById('tabs');
         var caption = document.getElementById('caption');
         var captionText = document.getElementById('captionText');
         var frameBox = document.getElementById('frame');
         document.getElementById('liveText').textContent = TEXT.live;
-        document.getElementById('recordedText').textContent = TEXT.recorded;
+        document.getElementById('todayText').textContent = TEXT.today;
+        var idleText = document.getElementById('idleText');
 
         function fill(s, centre) { return s.replace('{centre}', centre); }
         /** "SPICES BOARD LIVE E-AUCTION 02/12/2026 - SIGCL" → "2026-12-02" (or '' if no date). */
@@ -80,9 +136,36 @@
           var m = /\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/.exec(title || '');
           return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : '';
         }
+        /** Today's date in India, "2026-12-04". */
+        function todayIst() {
+          return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+        }
+        /** "2026-12-04" → "04-12-2026". */
+        function displayDate(iso) { return iso ? iso.split('-').reverse().join('-') : ''; }
+        /** Today's stream for a centre: the stream found, if it is live or dated today. */
+        function todays(v) { return v && (v.live || v.date === todayIst()) ? v : null; }
         function origin() { return encodeURIComponent(location.origin); }
         /** YouTube's playlist of a channel's live streams, newest first. */
         function streamsPlaylist(channelId) { return 'UULV' + channelId.slice(2); }
+
+        function indexOf(key) {
+          for (var i = 0; i < CHANNELS.length; i++) if (CHANNELS[i].key === key) return i;
+          return -1;
+        }
+        // The centre picked last time: from the app (?centre=), else from this page's storage.
+        function savedIndex() {
+          var fromApp = indexOf(params.get('centre'));
+          if (fromApp >= 0) return fromApp;
+          var key = null;
+          try { key = localStorage.getItem(STORE_KEY); } catch (e) { key = null; }
+          return indexOf(key);
+        }
+        function saveIndex(index) {
+          var key = CHANNELS[index].key;
+          try { localStorage.setItem(STORE_KEY, key); } catch (e) { /* storage unavailable: the app still keeps it */ }
+          // Tell the Android app, which keeps it in its settings.
+          if (window.ElakkaLive && typeof window.ElakkaLive.postMessage === 'function') window.ElakkaLive.postMessage(key);
+        }
 
         var apiReady = new Promise(function (resolve, reject) {
           window.onYouTubeIframeAPIReady = function () { resolve(window.YT); };
@@ -92,94 +175,183 @@
           document.head.appendChild(s);
         });
 
+        /** A video's title from YouTube's oEmbed endpoint, or null if it can't be read. */
+        function titleOf(id) {
+          var url = 'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id);
+          return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.title ? j.title.trim() : null; }, function () { return null; });
+        }
+
         /**
-         * Find a channel's newest stream without playing it: loads the channel's
-         * live-streams playlist in a hidden player and reads the first video.
-         * Resolves { id, title, date, live } or null.
+         * Find a channel's stream for today without showing it: loads the channel's live-streams
+         * playlist in a hidden, muted player. YouTube doesn't always list a day's two auctions in
+         * the order they ran, so besides the first video it also checks the next ones dated
+         * today (titles from oEmbed; live status by loading them briefly).
+         * Resolves the live stream, else today's recording, else today's stream that hasn't
+         * started, else the newest ({ id, title, date, live, upcoming, lastDate }), or null.
          */
         function probe(YT, channel) {
           return new Promise(function (resolve) {
             var f = document.createElement('iframe');
             f.className = 'probe';
+            f.setAttribute('aria-hidden', 'true');
+            f.tabIndex = -1;
             f.src = 'https://www.youtube.com/embed/videoseries?list=' + streamsPlaylist(channel.id) + '&mute=1&enablejsapi=1&origin=' + origin();
             document.body.appendChild(f);
             var done = false, poll = null;
-            function finish(result) {
+            var items = []; // by position in the playlist
+            function finish() {
               if (done) return;
               done = true;
               clearInterval(poll);
               clearTimeout(timer);
               f.remove();
-              resolve(result);
+              var found = items.filter(Boolean);
+              var today = todayIst();
+              var ofToday = found.filter(function (v) { return v.date === today; });
+              // Live, else today's recording, else today's stream that hasn't started, else the newest.
+              var pick = found.filter(function (v) { return v.live; })[0] ||
+                ofToday.filter(function (v) { return !v.upcoming; })[0] || ofToday[0] || found[0] || null;
+              if (pick) {
+                // The newest stream that has actually run, for "Last stream: …".
+                pick.lastDate = found.reduce(function (m, v) { return !v.upcoming && v.date > m ? v.date : m; }, '');
+              }
+              resolve(pick);
             }
-            var timer = setTimeout(function () { finish(null); }, PROBE_TIMEOUT_MS);
+            var timer = setTimeout(finish, PROBE_TIMEOUT_MS);
+            /**
+             * The video the player has loaded, once it is [id] (or any video when id is null).
+             * A stream that hasn't started yet is not live and has no length.
+             */
+            function current(player, id) {
+              return new Promise(function (res) {
+                var seenAt = 0;
+                clearInterval(poll);
+                poll = setInterval(function () {
+                  var d = typeof player.getVideoData === 'function' ? player.getVideoData() : null;
+                  if (!d || !d.video_id || (id && d.video_id !== id)) return;
+                  seenAt = seenAt || Date.now();
+                  var length = player.getDuration() || 0;
+                  // The length can arrive a moment after the video does.
+                  if (!d.isLive && length <= 0 && Date.now() - seenAt < 1500) return;
+                  clearInterval(poll);
+                  var title = (d.title || '').trim();
+                  res({ id: d.video_id, title: title, date: titleDate(title), live: !!d.isLive, upcoming: !d.isLive && length <= 0 });
+                }, 300);
+              });
+            }
             var player = new YT.Player(f, {
               events: {
                 onReady: function (e) {
-                  poll = setInterval(function () {
-                    var d = typeof e.target.getVideoData === 'function' ? e.target.getVideoData() : null;
-                    if (d && d.video_id) {
-                      var title = (d.title || '').trim();
-                      finish({ id: d.video_id, title: title, date: titleDate(title), live: !!d.isLive });
-                    }
-                  }, 300);
+                  var p = e.target;
+                  current(p, null).then(function (first) {
+                    items[0] = first;
+                    if (first.live) return null;
+                    var ids = (p.getPlaylist() || []).slice(1, 1 + EXTRA_CHECKS);
+                    return Promise.all(ids.map(titleOf)).then(function (titles) {
+                      var today = todayIst();
+                      var chain = Promise.resolve();
+                      ids.forEach(function (id, k) {
+                        var title = titles[k];
+                        // An older auction: note its date, no need to load it.
+                        if (title && titleDate(title) !== today) {
+                          items[k + 1] = { id: id, title: title, date: titleDate(title), live: false };
+                          return;
+                        }
+                        chain = chain.then(function () {
+                          if (done) return null;
+                          p.playVideoAt(k + 1);
+                          return current(p, id).then(function (v) {
+                            items[k + 1] = v;
+                            p.stopVideo();
+                          });
+                        });
+                      });
+                      return chain;
+                    });
+                  }).then(finish, finish);
                 },
-                onError: function () { finish(null); },
+                onError: finish,
               },
             });
             void player;
           });
         }
 
-        var state = { index: 0, found: [] };
+        // index: the centre shown; found: newest stream per centre; playing: the video in the
+        // player ({ id, live }) or null; failed: YouTube couldn't be reached.
+        var state = { index: 0, found: [], playing: null, failed: false, checking: false, chosen: -1 };
+        var recheckTimer = null;
 
         CHANNELS.forEach(function (c, i) {
           var b = document.createElement('button');
           b.type = 'button';
-          b.textContent = c.name;
-          b.addEventListener('click', function () { show(i); });
+          var label = document.createElement('span');
+          label.textContent = c.name;
+          var dot = document.createElement('span');
+          dot.className = 'tab-dot';
+          dot.setAttribute('role', 'img');
+          dot.setAttribute('aria-label', TEXT.liveNow);
+          b.appendChild(label);
+          b.appendChild(dot);
+          b.addEventListener('click', function () {
+            if (i === state.index) return;
+            state.chosen = i;
+            saveIndex(i);
+            show(i);
+          });
           tabs.appendChild(b);
         });
 
-        function markTab(index) {
-          Array.prototype.forEach.call(tabs.children, function (b, i) { b.setAttribute('aria-pressed', String(i === index)); });
+        function markTabs() {
+          Array.prototype.forEach.call(tabs.children, function (b, i) {
+            b.setAttribute('aria-pressed', String(i === state.index));
+            b.classList.toggle('is-live', !!(state.found[i] && state.found[i].live));
+          });
         }
 
+        /** kind: loading | live | recorded | idle (no stream today) | upcoming | none. */
         function setCaption(kind, text) {
-          caption.className = 'caption' + (kind === 'loading' ? '' : ' ready') + (kind === 'live' ? ' live' : '') + (kind === 'recorded' ? ' recorded' : '');
+          var pill = kind === 'upcoming' ? 'idle' : kind;
+          idleText.textContent = kind === 'upcoming' ? TEXT.upcoming : TEXT.idle;
+          caption.className = 'caption' + (kind === 'loading' ? '' : ' ready') + (pill === 'live' || pill === 'recorded' || pill === 'idle' ? ' ' + pill : '');
           captionText.textContent = text;
+          captionText.title = text;
         }
 
-        function message(text, retry) {
+        function button(text, primary, onClick) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = text;
+          if (primary) b.className = 'primary';
+          b.addEventListener('click', onClick);
+          return b;
+        }
+
+        /** A panel in place of the player: heading, optional hint and buttons. */
+        function panel(heading, hint, buttons) {
           frameBox.innerHTML = '';
           var box = document.createElement('div');
           box.className = 'message';
-          var p = document.createElement('p');
-          p.textContent = text;
-          box.appendChild(p);
-          if (retry) {
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.textContent = TEXT.retry;
-            b.addEventListener('click', start);
-            box.appendChild(b);
+          var h = document.createElement('h2');
+          h.textContent = heading;
+          box.appendChild(h);
+          if (hint) {
+            var p = document.createElement('p');
+            p.className = 'hint';
+            p.textContent = hint;
+            box.appendChild(p);
+          }
+          if (buttons.length) {
+            var row = document.createElement('div');
+            row.className = 'actions';
+            buttons.forEach(function (b) { row.appendChild(b); });
+            box.appendChild(row);
           }
           frameBox.appendChild(box);
         }
 
-        /** Play the newest stream found for a centre. */
-        function show(index) {
-          state.index = index;
-          markTab(index);
-          var channel = CHANNELS[index];
-          var v = state.found[index];
+        function play(v, channel) {
           frameBox.innerHTML = '';
-          if (!v) {
-            setCaption('none', '');
-            message(fill(TEXT.none, channel.name), true);
-            return;
-          }
-          setCaption(v.live ? 'live' : 'recorded', v.title || fill(TEXT.fallback, channel.name));
           var f = document.createElement('iframe');
           var q = new URLSearchParams({ autoplay: '1', mute: '1', playsinline: '1', rel: '0', origin: location.origin });
           f.src = 'https://www.youtube.com/embed/' + encodeURIComponent(v.id) + '?' + q.toString();
@@ -190,38 +362,94 @@
           frameBox.appendChild(f);
         }
 
-        /** Prefer a live stream; otherwise the most recent date in the titles. */
-        function best(found) {
-          var pick = -1;
-          found.forEach(function (v, i) {
-            if (!v) return;
-            if (pick < 0) { pick = i; return; }
-            var p = found[pick];
-            if (v.live !== p.live) { if (v.live) pick = i; return; }
-            if (v.date > p.date) pick = i;
+        /** Show a centre: play today's stream (live or recorded); otherwise say it hasn't
+         *  started yet, or that there's no stream today. */
+        function show(index) {
+          state.index = index;
+          markTabs();
+          var channel = CHANNELS[index];
+          var v = state.found[index];
+          var today = todays(v);
+          if (state.failed && !v) {
+            state.playing = null;
+            setCaption('none', '');
+            panel(TEXT.offline, '', [button(TEXT.retry, true, function () { start(); })]);
+            return;
+          }
+          if (today && today.upcoming) {
+            state.playing = null;
+            var waitBtn = button(state.checking ? TEXT.checking : TEXT.checkAgain, true, function () { recheck(); });
+            waitBtn.disabled = state.checking;
+            setCaption('upcoming', today.title || fill(TEXT.fallback, channel.name));
+            panel(fill(TEXT.notStarted, channel.name), TEXT.notStartedHint, [waitBtn]);
+            return;
+          }
+          if (today) {
+            setCaption(today.live ? 'live' : 'recorded', today.title || fill(TEXT.fallback, channel.name));
+            // Keep a video that is already playing, so a recheck doesn't restart it.
+            if (!state.playing || state.playing.id !== today.id) play(today, channel);
+            state.playing = { id: today.id, live: today.live };
+            return;
+          }
+          state.playing = null;
+          var checkBtn = button(state.checking ? TEXT.checking : TEXT.checkAgain, true, function () { recheck(); });
+          checkBtn.disabled = state.checking;
+          var last = v && (v.lastDate || v.date);
+          setCaption('idle', last ? TEXT.lastStream.replace('{date}', displayDate(last)) : '');
+          panel(fill(TEXT.noStream, channel.name), TEXT.noStreamHint, [checkBtn]);
+        }
+
+        /** Look up the newest stream of every centre. */
+        function probeAll() {
+          return apiReady.then(function (YT) {
+            return Promise.all(CHANNELS.map(function (c) { return probe(YT, c); }));
           });
-          return pick;
+        }
+
+        /** Check again for live streams; switch to the player if the shown centre went live. */
+        function recheck() {
+          if (state.checking) return;
+          state.checking = true;
+          if (state.playing === null) show(state.index); // shows "Checking…"
+          probeAll().then(function (found) {
+            // Keep what we knew about a centre whose check timed out.
+            state.found = found.map(function (v, i) { return v || state.found[i] || null; });
+            state.failed = false;
+          }, function () { /* keep the last result */ }).then(function () {
+            state.checking = false;
+            markTabs();
+            // Starts today's stream if one has appeared (a newer one replaces the video shown);
+            // a video that is still the newest keeps playing.
+            show(state.index);
+          });
+        }
+
+        function scheduleRecheck() {
+          clearInterval(recheckTimer);
+          recheckTimer = setInterval(function () {
+            // Also while a stream plays: when the next auction of the day starts, it takes over.
+            if (document.visibilityState !== 'visible') return; // don't use data in the background
+            recheck();
+          }, RECHECK_MS);
         }
 
         function start() {
-          markTab(state.index);
+          // The centre picked last time; until one is picked, Puttady.
+          var saved = state.chosen >= 0 ? state.chosen : savedIndex();
+          state.index = saved >= 0 ? saved : indexOf(DEFAULT_CENTRE);
+          state.failed = false;
+          state.playing = null;
+          markTabs();
           setCaption('loading', TEXT.loading);
           frameBox.innerHTML = '';
-          apiReady.then(function (YT) {
-            return Promise.all(CHANNELS.map(function (c) { return probe(YT, c); }));
-          }).then(function (found) {
+          probeAll().then(function (found) {
             state.found = found;
-            var pick = best(found);
-            if (pick < 0) {
-              setCaption('none', '');
-              message(fill(TEXT.none, CHANNELS[state.index].name), true);
-              return;
-            }
-            show(pick);
+            show(state.index);
           }, function () {
-            setCaption('none', '');
-            message(fill(TEXT.none, CHANNELS[state.index].name), true);
+            state.failed = true;
+            show(state.index);
           });
+          scheduleRecheck();
         }
 
         start();
