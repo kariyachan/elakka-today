@@ -8,7 +8,9 @@
     is reported to the Android app through its "ElakkaLive" JavaScript channel.
   - Each centre holds about two auctions a day. The page plays that centre's newest stream
     dated today (IST, from the date in the title, e.g. "SPICES BOARD LIVE E-AUCTION
-    04/12/2026 - RNS"): live, or the recording once it has ended. With no stream dated today
+    04/12/2026 - RNS"): live, the recording once it has ended, or YouTube's own waiting screen
+    if it hasn't started (a hidden check can't always tell a live stream from one that is about
+    to start, so today's stream is always put in the player). With no stream dated today
     it says so, and checks again every few minutes; a tab gets a red dot when its centre is
     live.
   Each channel's streams come from YouTube's live-streams playlist for that channel
@@ -109,9 +111,7 @@
             fallback: 'Spices Board e-auction · {centre}', player: 'Spices Board e-auction, {centre}',
             noStream: 'No stream available today for {centre}',
             noStreamHint: 'Auctions stream here when they start. This page checks again every few minutes.',
-            lastStream: 'Last stream: {date}', checkAgain: 'Check again', upcoming: 'UPCOMING',
-            notStarted: 'Today’s auction at {centre} hasn’t started yet',
-            notStartedHint: 'It will play here when it starts. This page checks again every few minutes.',
+            lastStream: 'Last stream: {date}', checkAgain: 'Check again',
             offline: 'Couldn’t reach YouTube. Check your internet connection and try again.', retry: 'Try again',
           },
           ml: {
@@ -120,9 +120,7 @@
             fallback: 'സ്പൈസസ് ബോർഡ് ഇ-ലേലം · {centre}', player: 'സ്പൈസസ് ബോർഡ് ഇ-ലേലം, {centre}',
             noStream: '{centre}-ൽ ഇന്ന് സംപ്രേഷണം ലഭ്യമല്ല',
             noStreamHint: 'ലേലം തുടങ്ങുമ്പോൾ സംപ്രേഷണം ഇവിടെ കാണാം. ഏതാനും മിനിറ്റ് കൂടുമ്പോൾ ഈ പേജ് വീണ്ടും പരിശോധിക്കും.',
-            lastStream: 'അവസാന സംപ്രേഷണം: {date}', checkAgain: 'വീണ്ടും പരിശോധിക്കുക', upcoming: 'വരാനിരിക്കുന്നു',
-            notStarted: '{centre}-ലെ ഇന്നത്തെ ലേലം ഇതുവരെ തുടങ്ങിയിട്ടില്ല',
-            notStartedHint: 'തുടങ്ങുമ്പോൾ ഇവിടെ പ്ലേ ചെയ്യും. ഏതാനും മിനിറ്റ് കൂടുമ്പോൾ ഈ പേജ് വീണ്ടും പരിശോധിക്കും.',
+            lastStream: 'അവസാന സംപ്രേഷണം: {date}', checkAgain: 'വീണ്ടും പരിശോധിക്കുക',
             offline: 'YouTube-ലേക്ക് കണക്റ്റ് ചെയ്യാനായില്ല. ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.', retry: 'വീണ്ടും ശ്രമിക്കുക',
           },
         }[lang];
@@ -130,7 +128,10 @@
           { key: 'bodi', name: TEXT.bodi, id: 'UCLJykfXYCJ-DAvAeYOzU0iw' },
           { key: 'puttady', name: TEXT.puttady, id: 'UCwYYic9IzgOVRb_lfMo1-7g' },
         ];
-        var PROBE_TIMEOUT_MS = 20000;
+        var PROBE_TIMEOUT_MS = 30000;
+        var LENGTH_WAIT_MS = 1500; // for a video's length to arrive
+        var PLAY_WAIT_MS = 4000; // for a live stream to start playing in the hidden check
+        var PLAYING = 1; // YT.PlayerState.PLAYING
         var EXTRA_CHECKS = 2; // playlist entries checked after the first
         var RECHECK_MS = 5 * 60 * 1000;
         var STORE_KEY = 'elakka.live.centre';
@@ -142,7 +143,7 @@
         var frameBox = document.getElementById('frame');
         document.getElementById('liveText').textContent = TEXT.live;
         document.getElementById('todayText').textContent = TEXT.today;
-        var idleText = document.getElementById('idleText');
+        document.getElementById('idleText').textContent = TEXT.idle;
 
         function fill(s, centre) { return s.replace('{centre}', centre); }
         /** "SPICES BOARD LIVE E-AUCTION 02/12/2026 - SIGCL" → "2026-12-02" (or '' if no date). */
@@ -234,22 +235,37 @@
             var timer = setTimeout(finish, PROBE_TIMEOUT_MS);
             /**
              * The video the player has loaded, once it is [id] (or any video when id is null).
-             * A stream that hasn't started yet is not live and has no length.
+             * Until it plays, a stream that is live looks like one that hasn't started (not live,
+             * no length), so such a video is played muted, off screen, to tell them apart: a live
+             * stream starts playing; one that hasn't started stays still.
              */
             function current(player, id) {
               return new Promise(function (res) {
-                var seenAt = 0;
+                var seenAt = 0, playedAt = 0;
                 clearInterval(poll);
                 poll = setInterval(function () {
                   var d = typeof player.getVideoData === 'function' ? player.getVideoData() : null;
                   if (!d || !d.video_id || (id && d.video_id !== id)) return;
-                  seenAt = seenAt || Date.now();
+                  var now = Date.now();
+                  seenAt = seenAt || now;
                   var length = player.getDuration() || 0;
-                  // The length can arrive a moment after the video does.
-                  if (!d.isLive && length <= 0 && Date.now() - seenAt < 1500) return;
+                  var playing = typeof player.getPlayerState === 'function' && player.getPlayerState() === PLAYING;
+                  // After pressing play, playing or gaining a length means it is live.
+                  var live = !!d.isLive || (playedAt > 0 && (playing || length > 0));
+                  if (!live && length <= 0) {
+                    // The length can arrive a moment after the video does.
+                    if (now - seenAt < LENGTH_WAIT_MS) return;
+                    if (!playedAt) {
+                      playedAt = now;
+                      player.mute();
+                      player.playVideo();
+                      return;
+                    }
+                    if (now - playedAt < PLAY_WAIT_MS) return;
+                  }
                   clearInterval(poll);
                   var title = (d.title || '').trim();
-                  res({ id: d.video_id, title: title, date: titleDate(title), live: !!d.isLive, upcoming: !d.isLive && length <= 0 });
+                  res({ id: d.video_id, title: title, date: titleDate(title), live: live, upcoming: !live && length <= 0 });
                 }, 300);
               });
             }
@@ -323,11 +339,9 @@
           });
         }
 
-        /** kind: loading | live | recorded | idle (no stream today) | upcoming | none. */
+        /** kind: loading | live | recorded (today's stream, not known to be live) | idle (no stream today) | none. */
         function setCaption(kind, text) {
-          var pill = kind === 'upcoming' ? 'idle' : kind;
-          idleText.textContent = kind === 'upcoming' ? TEXT.upcoming : TEXT.idle;
-          caption.className = 'caption' + (kind === 'loading' ? '' : ' ready') + (pill === 'live' || pill === 'recorded' || pill === 'idle' ? ' ' + pill : '');
+          caption.className = 'caption' + (kind === 'loading' ? '' : ' ready') + (kind === 'live' || kind === 'recorded' || kind === 'idle' ? ' ' + kind : '');
           captionText.textContent = text;
           captionText.title = text;
         }
@@ -376,8 +390,8 @@
           frameBox.appendChild(f);
         }
 
-        /** Show a centre: play today's stream (live or recorded); otherwise say it hasn't
-         *  started yet, or that there's no stream today. */
+        /** Show a centre: put today's stream in the player (live, recorded, or YouTube's waiting
+         *  screen if it hasn't started); otherwise say there's no stream today. */
         function show(index) {
           state.index = index;
           markTabs();
@@ -390,19 +404,13 @@
             panel(TEXT.offline, '', [button(TEXT.retry, true, function () { start(); })]);
             return;
           }
-          if (today && today.upcoming) {
-            state.playing = null;
-            var waitBtn = button(state.checking ? TEXT.checking : TEXT.checkAgain, true, function () { recheck(); });
-            waitBtn.disabled = state.checking;
-            setCaption('upcoming', today.title || fill(TEXT.fallback, channel.name));
-            panel(fill(TEXT.notStarted, channel.name), TEXT.notStartedHint, [waitBtn]);
-            return;
-          }
           if (today) {
             setCaption(today.live ? 'live' : 'recorded', today.title || fill(TEXT.fallback, channel.name));
-            // Keep a video that is already playing, so a recheck doesn't restart it.
-            if (!state.playing || state.playing.id !== today.id) play(today, channel);
-            state.playing = { id: today.id, live: today.live };
+            // Keep a video that is already playing, so a recheck doesn't restart it; reload one
+            // that was waiting to start and is now live.
+            var p = state.playing;
+            if (!p || p.id !== today.id || (p.upcoming && today.live)) play(today, channel);
+            state.playing = { id: today.id, live: today.live, upcoming: !!today.upcoming };
             return;
           }
           state.playing = null;
