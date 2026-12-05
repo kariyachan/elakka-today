@@ -77,7 +77,7 @@ function useInstallPrompt() {
   return { canPrompt: deferred !== null, installed, install };
 }
 
-/** "Install Elakka Today" card: a real Install button where supported, instructions on iPhone. */
+/** "Install Elakaya" card: a real Install button where supported, instructions on iPhone. */
 export function InstallCard() {
   const { canPrompt, installed, install } = useInstallPrompt();
   const [dismissed, setDismissed] = useState(recentlyDismissed);

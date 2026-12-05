@@ -5,7 +5,7 @@ import type { Messages } from './en';
 // Auctioneer names, source record IDs and data-check notes stay in English.
 
 export const ml: Messages = {
-  'app.name': 'ഏലക്ക ഇന്ന്',
+  'app.name': 'ഏലക്കായ',
   'app.tagline': 'ഏലം ലേല വില, ലളിതമായി',
 
   'nav.today': 'ഇന്ന്',
@@ -74,7 +74,7 @@ export const ml: Messages = {
   'version.available': 'ആപ്പിന്റെ പുതിയ പതിപ്പ് ലഭ്യമാണ്',
   'version.reload': 'റീലോഡ് ചെയ്യുക',
   'version.build': 'ബിൽഡ് {id}',
-  'install.title': 'ഏലക്ക ഇന്ന് ഇൻസ്റ്റാൾ ചെയ്യുക',
+  'install.title': 'ഏലക്കായ ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക',
   'install.body': 'ഹോം സ്ക്രീനിൽ നിന്ന് ഒരു ആപ്പ് പോലെ തുറക്കാം. ഓഫ്‌ലൈനിലും ഏറ്റവും പുതിയ വിലകൾ കാണാം.',
   'install.iosHint': 'ഐഫോണിൽ: ഷെയർ ബട്ടൺ അമർത്തി “Add to Home Screen” തിരഞ്ഞെടുക്കുക.',
   'install.button': 'ഇൻസ്റ്റാൾ ചെയ്യുക',

@@ -12,7 +12,7 @@ import path from 'node:path';
 import { transformWithEsbuild, type Plugin } from 'vite';
 import { ALERT_SYNC_TAG, SETTINGS_CACHE, SETTINGS_PATH } from './src/lib/alertCore';
 
-const APP_NAME = 'Elakka Today';
+const APP_NAME = 'Elakaya';
 const THEME_COLOUR = '#2f6b3a';
 const BACKGROUND = '#fbfbfc';
 

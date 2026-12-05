@@ -1,4 +1,4 @@
-# Builds and deploys Elakka Today to GitHub Pages, and keeps the auction data fresh.
+# Builds and deploys Elakaya to GitHub Pages, and keeps the auction data fresh.
 #
 # - On every push to main: test, build, deploy.
 # - Every 20 minutes, 09:37–20:17 IST, Monday–Saturday: check the Spices Board for new

@@ -2,7 +2,7 @@
 // Placeholders in {braces} are filled in by t(). Keys ending _one/_other are picked by tn().
 
 export const en = {
-  'app.name': 'Elakka Today',
+  'app.name': 'Elakaya',
   'app.tagline': 'Cardamom auction prices, made simple',
 
   'nav.today': 'Today',
@@ -71,7 +71,7 @@ export const en = {
   'version.available': 'A new version of the app is available',
   'version.reload': 'Reload',
   'version.build': 'Build {id}',
-  'install.title': 'Install Elakka Today',
+  'install.title': 'Install Elakaya',
   'install.body': 'Open it from your home screen like an app. The latest prices stay available when you’re offline.',
   'install.iosHint': 'On iPhone: tap the Share button, then “Add to Home Screen”.',
   'install.button': 'Install',

@@ -122,7 +122,7 @@ if (!(await isFile(path.join(DIST, 'index.html')))) {
 server.listen(PORT, HOST, () => {
   refresher.start();
   const auto = process.env.LIVE_FETCH === 'off' ? 'off' : 'every 20 min, Mon–Sat 09:30–20:10 IST, plus nightly full refresh';
-  console.log(`Elakka Today on http://${HOST}:${PORT} · data in ${DATA_DIR} · automatic checks ${auto}`);
+  console.log(`Elakaya on http://${HOST}:${PORT} · data in ${DATA_DIR} · automatic checks ${auto}`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

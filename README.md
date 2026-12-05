@@ -1,6 +1,6 @@
-# Elakka Today
+# Elakaya
 
-*Cardamom auction prices, made simple.* ("Elakka" is Malayalam for cardamom.)
+*Cardamom auction prices, made simple.* ("Elakaya" is from ഏലക്കായ, Malayalam for cardamom.)
 
 React web app showing published small cardamom e-auction results from the
 [Spices Board of India](https://www.indianspices.com/marketing/price/domestic/daily-price-small.html):
