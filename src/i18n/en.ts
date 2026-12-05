@@ -224,7 +224,7 @@ export const en = {
   'alert.denied': 'Notifications are blocked for this site. You can allow them in your browser’s site settings. Alerts still show at the top of the app.',
   'alert.unsupported': 'This browser can’t show notifications. You’ll see the alert at the top of the app when you open it.',
   'alert.iosHint': 'On iPhone, add the app to your Home Screen first to get notifications. Until then, alerts show at the top of the app.',
-  'alert.note': 'A price reminder only, not advice to buy or sell. Based on published Spices Board auction results, which this site checks about every 20 minutes during auction hours. Saved on this device only.',
+  'alert.note': 'A price reminder only, not advice to buy or sell. Based on published Spices Board auction results, which this site checks about every 15 minutes during auction hours. Saved on this device only.',
   'alert.bannerAbove': 'Price alert: the latest auction average of {price} ({date}) is at or above your alert price of {target}.',
   'alert.bannerBelow': 'Price alert: the latest auction average of {price} ({date}) is at or below your alert price of {target}.',
   'alert.ok': 'OK',
@@ -446,7 +446,7 @@ export const en = {
   'src.type': 'Type',
   'src.typeValue': 'Results published after each auction. Not a live bidding feed.',
   'src.checkedValue':
-    'Every 20 minutes, 09:30–20:10 IST, Monday to Saturday, plus a full refresh each night. Open pages pick up new results within about 5 minutes, without reloading.',
+    'Every 15 minutes, 09:00–20:45 IST, Monday to Saturday, plus a full refresh at least once a day. Open pages pick up new results within about 5 minutes, without reloading.',
   'src.coverage': 'Coverage',
   'src.coverageValue': 'All small cardamom e-auctions in the source. The source does not name the auction centre (Puttady or Bodinayakanur).',
   'src.how': 'How figures are calculated',
