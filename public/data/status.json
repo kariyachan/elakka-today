@@ -1,1 +1,1 @@
-{"checkedAt":"2026-12-15T14:30:20.193Z","result":"failed","mode":"full","lastFullFetchAt":"2026-12-15T12:45:14.185Z","lastChangedAt":"2026-12-15T12:45:14.185Z","latestAuctionDate":"2026-12-15","consecutiveFailures":1,"trigger":"cli","error":"fetch failed"}
+{"checkedAt":"2026-12-16T07:26:37.613Z","result":"unchanged","mode":"full","lastFullFetchAt":"2026-12-16T07:26:37.613Z","lastChangedAt":"2026-12-15T12:45:14.185Z","latestAuctionDate":"2026-12-15","consecutiveFailures":0,"trigger":"cli"}
